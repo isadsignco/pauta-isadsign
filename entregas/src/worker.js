@@ -6,7 +6,8 @@
      sys/segredo            chave aleatória para assinar sessões e links (criada sozinha)
      sys/chave-sync.json    par de chaves ECDH; a pública vai para o GitHub (branch dados)
      sys/sync.json          último arquivo de clientes aplicado (hash e data)
-     cli/<id>.json          cliente: nome, slug, código, identidade, renovações
+     cli/<id>.json          cliente: nome, slug, código, identidade, renovações e
+                            info de cada arquivo (legenda, dia de publicação, pasta escolhida depois)
      logo/<id>              logo do cliente
      arq/<id>/<arquivo>     arquivos entregues (metadados: nome, pasta, enviado)
      wm/<id>/<arquivo>      cópia do arquivo com marca d'água (gerada no painel da Isa).
@@ -145,7 +146,8 @@ async function arquivosDe(env, cli, comLinks, adm, comMarca = false) {
     const expira = expiraDe(cli, o);
     if (+new Date(expira) <= agora) continue;
     const id = o.key.split("/")[2];
-    const item = { id, nome: md.nome || id, pasta: md.pasta || "", tipo: md.tipo || tipoDe(md.nome || "", o.httpMetadata && o.httpMetadata.contentType), mime: (o.httpMetadata && o.httpMetadata.contentType) || "", tamanho: o.size, enviado: md.enviado || new Date(o.uploaded).toISOString(), expira };
+    const inf = (cli.info && cli.info[id]) || {};
+    const item = { id, nome: md.nome || id, pasta: ("pasta" in inf ? inf.pasta : md.pasta) || "", legenda: inf.legenda || "", publicar: inf.publicar || "", tipo: md.tipo || tipoDe(md.nome || "", o.httpMetadata && o.httpMetadata.contentType), mime: (o.httpMetadata && o.httpMetadata.contentType) || "", tamanho: o.size, enviado: md.enviado || new Date(o.uploaded).toISOString(), expira };
     const copia = wm.get(id), podeMarcar = marcavel(item.tipo, item.nome);
     if (adm && !comMarca) { item.marcavel = podeMarcar; item.marcada = !!copia; item.tamanhoMarca = copia ? copia.tamanho : 0; }
     if (aplicar && podeMarcar) {
@@ -376,9 +378,13 @@ async function limpar(env) {
   for (let i = 0; i < lote.length; i += 1000) await env.ARQ.delete(lote.slice(i, i + 1000));
   // renovações de arquivos que já não existem
   for (const c of todos) {
-    const ids = Object.keys(c.renovado || {});
-    const vivos = ids.filter(id => objs.some(o => o.key === `arq/${c.id}/${id}` && lote.indexOf(o.key) < 0));
-    if (vivos.length !== ids.length) { const r = {}; vivos.forEach(id => r[id] = c.renovado[id]); c.renovado = r; await salvarCliente(env, c); }
+    const vivo = id => objs.some(o => o.key === `arq/${c.id}/${id}` && lote.indexOf(o.key) < 0);
+    let mudou = false;
+    for (const campo of ["renovado", "info"]) {
+      const ids = Object.keys(c[campo] || {}), vivos = ids.filter(vivo);
+      if (vivos.length !== ids.length) { const r = {}; vivos.forEach(id => r[id] = c[campo][id]); c[campo] = r; mudou = true; }
+    }
+    if (mudou) await salvarCliente(env, c);
   }
   // uploads interrompidos ficam como multipart incompleto; o R2 os descarta sozinho em 7 dias
   await gravarJSON(env, "sys/limpeza.json", { em: new Date().toISOString(), apagados, bytes });
@@ -512,7 +518,34 @@ async function api(req, env, url, ctx) {
   if ((r = p.match(/^\/api\/admin\/arquivos\/([a-z0-9]+)\/([a-z0-9]+)$/))) {
     const c = await cliente(env, r[1]); if (!c) return erro("Pasta não encontrada", 404);
     const chave = `arq/${c.id}/${r[2]}`;
-    if (m === "DELETE") { await env.ARQ.delete([chave, `wm/${c.id}/${r[2]}`]); if (c.renovado) { delete c.renovado[r[2]]; await salvarCliente(env, c); } return json({ ok: true }); }
+    if (m === "DELETE") { await env.ARQ.delete([chave, `wm/${c.id}/${r[2]}`]); if (c.renovado) delete c.renovado[r[2]]; if (c.info) delete c.info[r[2]]; await salvarCliente(env, c); return json({ ok: true }); }
+    // editar depois do envio: legenda, dia da publicação, pasta e cliente
+    if (m === "PUT") {
+      const b = await req.json().catch(() => ({}));
+      const o = await env.ARQ.head(chave); if (!o) return erro("Arquivo não encontrado", 404);
+      const id = r[2], inf = { ...((c.info && c.info[id]) || {}) };
+      if ("legenda" in b) inf.legenda = String(b.legenda == null ? "" : b.legenda).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim().slice(0, 2200);
+      if ("publicar" in b) inf.publicar = /^\d{4}-\d{2}-\d{2}$/.test(String(b.publicar || "")) ? b.publicar : "";
+      if ("pasta" in b) inf.pasta = texto(b.pasta, 60);
+      Object.keys(inf).forEach(k => { if (inf[k] === "" && k !== "pasta") delete inf[k]; });
+      let destino = c;
+      if (b.cliente && b.cliente !== c.id) {
+        destino = await cliente(env, b.cliente); if (!destino) return erro("Cliente de destino não encontrado", 404);
+        // copia o arquivo (e a cópia com marca d'água) para o outro cliente; o prazo de 30 dias continua o mesmo
+        for (const pref of ["arq", "wm"]) {
+          const obj = await env.ARQ.get(`${pref}/${c.id}/${id}`); if (!obj) continue;
+          const corpo = typeof FixedLengthStream === "function" ? (() => { const f = new FixedLengthStream(obj.size); obj.body.pipeTo(f.writable); return f.readable; })() : obj.body;
+          await env.ARQ.put(`${pref}/${destino.id}/${id}`, corpo, { httpMetadata: obj.httpMetadata, customMetadata: obj.customMetadata });
+        }
+        if (c.renovado && c.renovado[id]) { destino.renovado = destino.renovado || {}; destino.renovado[id] = c.renovado[id]; delete c.renovado[id]; }
+        if (c.info) delete c.info[id];
+      }
+      destino.info = destino.info || {};
+      if (Object.keys(inf).length) destino.info[id] = inf; else delete destino.info[id];
+      await salvarCliente(env, destino);
+      if (destino !== c) { await salvarCliente(env, c); await env.ARQ.delete([chave, `wm/${c.id}/${id}`]); }
+      return json({ ok: true, cliente: destino.id });
+    }
     if (m === "PATCH") {
       const o = await env.ARQ.head(chave); if (!o) return erro("Arquivo não encontrado", 404);
       c.renovado = c.renovado || {};

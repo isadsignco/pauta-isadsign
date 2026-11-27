@@ -5,6 +5,7 @@ Portal de arquivos para os clientes da @isadsign.co, no estilo Google Drive:
 - **Painel da Isa** (`/painel`, visual do Demandas): uma pasta por cliente, envio de reels, posts e PDFs de qualquer tamanho, subpastas (ex.: "Novembro"), link e código de cada cliente, mensagem pronta para mandar.
 - **Pasta do cliente** (`/p/<nome-do-cliente>`): abre com o código, na identidade visual do cliente (cores, fontes e logo do Demandas). Vê, filtra (Reels, Posts, PDFs) e baixa um por um ou tudo em .zip.
 - **Escolher a pasta do envio**: no perfil do cliente, as pastas que já existem viram botões. O painel lembra a última usada em cada cliente; "+ Nova pasta" só quando precisar.
+- **Editar cada arquivo depois** (lápis na lista "No ar agora"): legenda (até 2.200 caracteres, o limite do Instagram), dia da publicação, pasta (inclusive uma subpasta que já tem arquivos) e cliente. Passar para outro cliente leva junto legenda, data, prazo e a cópia com marca d'água; o cliente antigo deixa de ver. Na página do cliente aparecem "Publicar em …", a legenda e o botão "Copiar legenda".
 - **Estética Apple Style** (interruptor por cliente, em "Página do cliente"): fundo claro, letras do sistema da Apple, cartões grandes. Mantém a logo e a cor principal do cliente.
 - **Marca d'água** (interruptor por cliente): o cliente vê e baixa fotos, vídeos e PDFs com "@isadsign.co" por cima. A cópia com marca é feita no navegador da Isa (vídeo usa o ffmpeg.wasm, baixado uma vez do jsDelivr) e fica em `wm/` no R2. O original continua guardado: desligou, o cliente volta a baixar o original na hora. Enquanto a cópia não fica pronta, o cliente vê "preparando" e nenhum link do original é entregue. Pacotes .zip não recebem marca.
 - **Limpeza**: cada arquivo some 30 dias depois de enviado. No painel dá para dar "mais 30 dias" a um arquivo.
@@ -48,7 +49,7 @@ Se você ajustar a identidade de uma pasta no painel, o ajuste fica valendo e o 
 - `sync/cifrar.py`: prepara e cifra os clientes do Demandas
 - `public/marca.js`: gera as cópias com marca d'água (fotos, PDFs e vídeos) no navegador
 - `public/vendor/`: ffmpeg.wasm (só o carregador; o núcleo vem do jsDelivr) e pdf-lib
-- `teste/`: simulador do R2 e testes (`node teste/testar.mjs <pasta com os clientes do Demandas>`, `node teste/testar-marca.mjs`, e `node teste/servidor-simples.mjs` para abrir o painel local com a senha `teste`)
+- `teste/`: simulador do R2 e testes (`node teste/testar.mjs <pasta com os clientes do Demandas>`, `node teste/testar-marca.mjs`, `node teste/testar-edicao.mjs`, e `node teste/servidor-simples.mjs` para abrir o painel local com a senha `teste`)
 
 ## Segurança
 

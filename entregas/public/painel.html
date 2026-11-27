@@ -141,6 +141,17 @@ main{max-width:1600px;margin:0 auto;padding:clamp(24px,3vw,48px) var(--gut) 80px
 .solta b{font-weight:900;font-style:italic;font-size:clamp(1.3rem,1.8vw,2.2rem);letter-spacing:-.03em;color:var(--lima);pointer-events:none}
 .solta span{pointer-events:none;color:var(--bege);font-size:.88rem}
 .solta.arrasta{background:rgba(154,188,5,.12)}
+.modal.larga{max-width:40rem;max-height:calc(100vh - 32px);overflow:auto}
+.campo-ed{display:flex;flex-direction:column;gap:6px}
+.campo-ed textarea.inp{min-height:9rem;resize:vertical;line-height:1.45;font-family:var(--font)}
+.campo-ed .cont{align-self:flex-end;font-size:.75rem;color:var(--bege);font-variant-numeric:tabular-nums}
+.campo-ed .cont.passou{color:var(--pink)}
+.ed-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.ed-2{grid-template-columns:1fr}}
+.inp[type="date"]{color-scheme:dark}
+select.inp{appearance:auto}
+.arq .o .leg{font-size:.82rem;color:var(--bege);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.chip.pub{background:var(--amarelo);color:var(--grafite)}
 .chave-lin{display:flex;align-items:flex-start;gap:12px}
 .chave-lin .txt{flex:1;min-width:0}
 .chave-lin b{display:block;font-weight:800;font-size:1rem}
@@ -373,7 +384,7 @@ main{max-width:1600px;margin:0 auto;padding:clamp(24px,3vw,48px) var(--gut) 80px
     api("/api/admin/sincronizar",{metodo:"POST"}).then(function(r){aviso(r.msg,5000);return carregar()}).then(rotear).catch(function(e){aviso(e.message)}).then(function(){b.disabled=false})};
 
   /* ---------- nova pasta ---------- */
-  function modal(html){$("modalIn").innerHTML=html;$("modal").hidden=false;var f=$("modalIn").querySelector("input,button");if(f)f.focus()}
+  function modal(html,classe){$("modalIn").className="modal"+(classe?" "+classe:"");$("modalIn").innerHTML=html;$("modal").hidden=false;var f=$("modalIn").querySelector("input,button");if(f)f.focus()}
   function fecharModal(){$("modal").hidden=true;$("modalIn").innerHTML=""}
   $("modal").addEventListener("click",function(e){if(e.target===$("modal")||e.target.closest("[data-fechar]"))fecharModal()});
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!$("modal").hidden)fecharModal()});
@@ -452,11 +463,44 @@ main{max-width:1600px;margin:0 auto;padding:clamp(24px,3vw,48px) var(--gut) 80px
     if(a.marcada)return '<span class="chip marca-ok" title="O cliente recebe a versão com marca d\'água">com marca</span>';
     if(st&&st.erro)return '<span class="chip marca-falta" title="'+esc(st.erro)+'">marca falhou</span>';
     return '<span class="chip marca-falta" title="O cliente vê \'preparando\' até a cópia com marca ficar pronta">'+(st?"marcando…":"sem marca ainda")+'</span>'}
+  var FPUB=new Intl.DateTimeFormat("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"});
+  function diaPub(iso){var p=String(iso).split("-");return FPUB.format(new Date(+p[0],+p[1]-1,+p[2])).replace(".","")}
+  function opcoesPasta(lista,atual){var l=uniq(lista.filter(Boolean));if(atual&&l.indexOf(atual)<0)l.unshift(atual);
+    return l.map(function(p){return '<option value="'+esc(p)+'"'+(p===atual?" selected":"")+'>'+esc(p)+'</option>'}).join("")+'<option value=""'+(atual?"":" selected")+'>Sem pasta</option><option value="__nova">+ Nova pasta…</option>'}
+  function editarArquivo(id){var c=aberta,a=c.lista.find(function(x){return x.id===id});if(!a)return;
+    var outros=(visao.clientes||[]).slice().sort(function(x,y){return x.nome.localeCompare(y.nome,"pt-BR")});
+    modal('<h2 id="mTit">Editar arquivo</h2><p class="mini" style="margin:-6px 0 0;overflow-wrap:anywhere">'+esc(a.nome)+'</p>'+
+      '<label class="campo-ed"><span class="etq">Legenda</span><textarea class="inp" id="edLeg" maxlength="2200" placeholder="Texto do post, para o cliente copiar">'+esc(a.legenda||"")+'</textarea><span class="cont" id="edCont"></span></label>'+
+      '<div class="ed-2"><label class="campo-ed"><span class="etq">Dia da publicação</span><input class="inp" type="date" id="edPub" value="'+esc(a.publicar||"")+'"></label>'+
+        '<label class="campo-ed"><span class="etq">Cliente</span><select class="inp" id="edCli">'+outros.map(function(o){return '<option value="'+esc(o.id)+'"'+(o.id===c.id?" selected":"")+'>'+esc(o.nome)+'</option>'}).join("")+'</select></label></div>'+
+      '<label class="campo-ed"><span class="etq">Pasta</span><select class="inp" id="edPasta">'+opcoesPasta(pastasDe(c),a.pasta||"")+'</select></label>'+
+      '<label class="campo-ed" id="edNovaL" hidden><span class="etq">Nome da nova pasta</span><input class="inp" id="edNova" maxlength="60" placeholder="Ex.: Campanha de Natal"></label>'+
+      '<p class="mini" id="edAvisoCli" hidden style="margin:0;color:var(--amarelo)">O arquivo sai da pasta de '+esc(c.nome)+' e vai para a do outro cliente, com legenda, data e prazo. Quem tem o link de '+esc(c.nome)+' deixa de ver.</p>'+
+      '<p class="mini" id="edErro" role="alert" style="margin:0;color:var(--pink)"></p>'+
+      '<div class="bts"><button class="btn btn-linha" data-fechar>Cancelar</button><button class="btn btn-pink" id="edSalvar">Salvar</button></div>',"larga");
+    var leg=$("edLeg");leg.focus();var cont=function(){$("edCont").textContent=leg.value.length+" / 2.200";$("edCont").classList.toggle("passou",leg.value.length>=2200)};leg.oninput=cont;cont();
+    $("edPasta").onchange=function(){$("edNovaL").hidden=this.value!=="__nova";if(this.value==="__nova")$("edNova").focus()};
+    $("edCli").onchange=function(){var novo=this.value,mesmo=novo===c.id;$("edAvisoCli").hidden=mesmo;
+      if(mesmo){$("edPasta").innerHTML=opcoesPasta(pastasDe(c),a.pasta||"");return}
+      $("edPasta").innerHTML='<option value="">Carregando pastas…</option>';
+      api("/api/admin/clientes/"+novo).then(function(d){if($("edCli").value!==novo)return;var l=pastasDe(d);$("edPasta").innerHTML=opcoesPasta(l,l.indexOf(a.pasta)>=0?a.pasta:"");$("edNovaL").hidden=true})
+        .catch(function(){$("edPasta").innerHTML=opcoesPasta([],"")})};
+    $("edSalvar").onclick=function(){var b=this,pasta=$("edPasta").value,cli=$("edCli").value;
+      if(pasta==="__nova"){pasta=$("edNova").value.replace(/\s+/g," ").trim();if(!pasta){$("edErro").textContent="Dê um nome para a nova pasta.";$("edNova").focus();return}}
+      var corpo={legenda:leg.value,publicar:$("edPub").value||"",pasta:pasta};if(cli!==c.id)corpo.cliente=cli;
+      b.disabled=true;$("edErro").textContent="";
+      api("/api/admin/arquivos/"+c.id+"/"+a.id,{metodo:"PUT",corpo:corpo}).then(function(){
+        if(pasta)lembrarPasta(cli,pasta);
+        if(corpo.cliente){var o=cliPor(cli);aviso("Arquivo passado para "+(o?o.nome:"o outro cliente"));if(estadoMarca[c.id+"/"+a.id])delete estadoMarca[c.id+"/"+a.id];carregar()}else aviso("Arquivo atualizado");
+        fecharModal();abrirPastaSilencioso()})
+      .catch(function(er){$("edErro").textContent=er.message;b.disabled=false})};
+  }
   function linhaArq(a){
     var d=diasAte(a.expira),th=a.tipo==="imagem"&&!/heic$/i.test(a.nome)?'<img src="'+esc(a.ver)+'" alt="" loading="lazy">':a.tipo==="video"?'<video src="'+esc(a.ver)+'#t=0.5" preload="metadata" muted playsinline></video>':esc(((/\.([a-z0-9]{1,4})$/i.exec(a.nome)||[])[1]||"ARQ").toUpperCase());
     return '<div class="arq"><a class="th" href="'+esc(a.ver)+'" target="_blank" rel="noopener" aria-label="Abrir '+esc(a.nome)+'">'+th+'</a>'+
-      '<div class="o"><b>'+esc(a.nome)+'</b><div class="meta"><span>'+T.bytes(a.tamanho)+'</span><span>enviado '+quando(a.enviado)+'</span>'+(baixadoEm(a.id)?'<span class="chip baixado">baixado '+diaHora(baixadoEm(a.id))+'</span>':'<span class="chip nao-baixado">não baixado</span>')+'<span class="chip '+(d<=5?"pink":"linha")+'">'+(d<=1?"some hoje":"some em "+d+" dias")+'</span>'+chipMarca(a)+'</div></div>'+
+      '<div class="o"><b>'+esc(a.nome)+'</b>'+(a.legenda?'<span class="leg" title="'+esc(a.legenda)+'">“'+esc(a.legenda.replace(/\s+/g," "))+'”</span>':'')+'<div class="meta">'+(a.publicar?'<span class="chip pub">publica '+esc(diaPub(a.publicar))+'</span>':'')+'<span>'+T.bytes(a.tamanho)+'</span><span>enviado '+quando(a.enviado)+'</span>'+(baixadoEm(a.id)?'<span class="chip baixado">baixado '+diaHora(baixadoEm(a.id))+'</span>':'<span class="chip nao-baixado">não baixado</span>')+'<span class="chip '+(d<=5?"pink":"linha")+'">'+(d<=1?"some hoje":"some em "+d+" dias")+'</span>'+chipMarca(a)+'</div></div>'+
       '<div class="ac"><a class="ico" href="'+esc(a.baixar)+'" download aria-label="Baixar" title="Baixar"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg></a>'+
+      '<button class="ico" data-edita="'+a.id+'" aria-label="Editar legenda, data, pasta e cliente" title="Legenda, dia da publicação, pasta e cliente"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></button>'+
       '<button class="ico" data-renova="'+a.id+'" aria-label="Mais 30 dias" title="Deixar mais 30 dias a partir de hoje"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/></svg></button>'+
       '<button class="ico perigo" data-apaga="'+a.id+'" aria-label="Apagar" title="Apagar agora"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button></div></div>';
   }
@@ -545,6 +589,7 @@ main{max-width:1600px;margin:0 auto;padding:clamp(24px,3vw,48px) var(--gut) 80px
       api("/api/admin/clientes/"+aberta.id,{metodo:"PATCH",corpo:{marca:liga}}).then(function(){aberta.marca=liga;b.setAttribute("aria-checked",String(liga));
         aviso(liga?"Marca d'água ligada":"Marca d'água desligada: o cliente volta a baixar os originais");carregar();pintarArquivos();pintarMarca();if(liga)marcarPendentes(aberta)})
         .catch(function(er){aviso(er.message)}).then(function(){b.disabled=false});return}
+    if((b=e.target.closest("[data-edita]"))){editarArquivo(b.dataset.edita);return}
     if(e.target.closest("#btMarcar")){pendentesMarca(aberta).forEach(function(a){var k=aberta.id+"/"+a.id;if(estadoMarca[k]&&estadoMarca[k].erro)delete estadoMarca[k]});marcarPendentes(aberta);return}
   });
   function adicionar(files){if(aberta&&pastaEnvio)lembrarPasta(aberta.id,pastaEnvio);[].forEach.call(files||[],function(f){fila.push({id:Math.random().toString(36).slice(2),f:f,cli:aberta.id,cliNome:aberta.nome,pasta:pastaEnvio.trim(),env:0,st:"espera"})});pintarFila();proximo()}

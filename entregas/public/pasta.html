@@ -103,6 +103,14 @@ main.wrap{padding-top:clamp(24px,3vw,44px);padding-bottom:4rem}
 .progresso{height:4px;border-radius:2px;background:var(--superficie-2);overflow:hidden;margin-top:.4rem}
 .progresso i{display:block;height:100%;background:var(--destaque);width:0;transition:width .2s}
 @media (max-width:560px){.grade{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.info{padding:.7rem .75rem .8rem}.info b{font-size:.9rem}.prev .tag{display:none}.topo .acoes{width:100%}.topo .acoes .btn{flex:1}}
+/* legenda e dia da publicação */
+.info .pub{font-size:.8rem;font-weight:600;color:var(--destaque-texto)}
+.info .leg{font-size:.82rem;color:var(--suave);line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;margin:0}
+.info .btn.leg-bt{background:var(--superficie-2);color:var(--texto);padding:.5rem .9rem;font-size:.85rem}
+.lb-leg{max-width:min(100%,46rem);margin:.75rem auto 0;width:100%;background:rgba(255,255,255,.1);color:#fff;border-radius:16px;padding:.8rem 1rem;display:flex;gap:.75rem;align-items:flex-start}
+.lb-leg p{flex:1;margin:0;white-space:pre-line;font-size:.92rem;line-height:1.45;max-height:7.5em;overflow:auto}
+.lb-leg .btn{background:rgba(255,255,255,.16);color:#fff;padding:.45rem .9rem;font-size:.85rem}
+html.apple .info .btn.leg-bt{background:#F5F5F7}
 /* preparando (marca d'água sendo aplicada) */
 .prev .prep{position:absolute;inset:auto .7rem .7rem .7rem;background:rgba(0,0,0,.6);color:#fff;font-size:.78rem;font-weight:600;border-radius:12px;padding:.45rem .6rem;text-align:center;backdrop-filter:blur(8px)}
 .arq.prep .prev{cursor:default}
@@ -264,12 +272,18 @@ html.apple .rodape .wrap{justify-content:center;flex-direction:column;align-item
     if(a.tipo==="video")return '<video src="'+esc(a.ver)+'#t=0.5" preload="metadata" muted playsinline></video><span class="play"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></span><span class="tag">'+esc(ext(a.nome)||"Vídeo")+'</span>';
     return '<span class="icone">'+(ICO[a.tipo]||ICO.outro)+'</span><span class="ext">'+esc(ext(a.nome))+'</span>';
   }
+  var FPUB=new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"2-digit",month:"2-digit"});
+  function diaPub(iso){var p=String(iso).split("-"),d=new Date(+p[0],+p[1]-1,+p[2]),k=function(x){return x.getFullYear()+"-"+x.getMonth()+"-"+x.getDate()},hoje=new Date(),am=new Date(Date.now()+864e5);
+    return k(d)===k(hoje)?"hoje":k(d)===k(am)?"amanhã":"em "+FPUB.format(d)}
+  function copiarLegenda(id){var a=(dados.arquivos||[]).find(function(x){return x.id===id});if(!a||!a.legenda)return;
+    (navigator.clipboard?navigator.clipboard.writeText(a.legenda):Promise.reject()).then(function(){aviso("Legenda copiada. É só colar no Instagram.")}).catch(function(){prompt("Copie a legenda:",a.legenda)})}
   function cartao(a){
     var d=diasAte(a.expira);
     if(a.preparando)return '<article class="arq prep"><div class="prev"><span class="icone">'+(ICO[a.tipo]||ICO.outro)+'</span><span class="prep">Preparando… volte em alguns minutos</span></div>'+
       '<div class="info"><b title="'+esc(a.nome)+'">'+esc(a.nome)+'</b><div class="meta"><span>Quase pronto</span></div><span class="btn prim" aria-disabled="true">Preparando…</span></div></article>';
     return '<article class="arq"><button class="prev" data-ver="'+esc(a.id)+'" aria-label="Ver '+esc(a.nome)+'">'+prev(a)+'</button>'+
-      '<div class="info"><b title="'+esc(a.nome)+'">'+esc(a.nome)+'</b><div class="meta"><span>'+T.bytes(a.tamanho)+'</span><span class="'+(d<=5?"fim":"")+'">'+(d<=1?"Último dia":d<=5?"Some em "+d+" dias":"Até "+dataBR(a.expira))+'</span></div>'+
+      '<div class="info"><b title="'+esc(a.nome)+'">'+esc(a.nome)+'</b>'+(a.publicar?'<span class="pub">Publicar '+esc(diaPub(a.publicar))+'</span>':'')+(a.legenda?'<p class="leg">'+esc(a.legenda)+'</p>':'')+'<div class="meta"><span>'+T.bytes(a.tamanho)+'</span><span class="'+(d<=5?"fim":"")+'">'+(d<=1?"Último dia":d<=5?"Some em "+d+" dias":"Até "+dataBR(a.expira))+'</span></div>'+
+      (a.legenda?'<button class="btn leg-bt" data-copiar-leg="'+esc(a.id)+'">Copiar legenda</button>':'')+
       '<a class="btn prim" href="'+esc(a.baixar)+'" download><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>Baixar</a></div></article>';
   }
   function render(){
@@ -295,15 +309,17 @@ html.apple .rodape .wrap{justify-content:center;flex-direction:column;align-item
   // visualizador
   function ver(id){
     var a=(dados.arquivos||[]).find(function(x){return x.id===id});if(!a||a.preparando)return;
+    var l0=$("lbLeg");if(l0)l0.remove();
     $("lbNome").textContent=a.nome;$("lbBaixar").href=a.baixar;$("lbBaixar").setAttribute("download","");
     var c=$("lbCorpo");
     if(a.tipo==="imagem")c.innerHTML='<img src="'+esc(a.ver)+'" alt="'+esc(a.nome)+'">';
     else if(a.tipo==="video")c.innerHTML='<video src="'+esc(a.ver)+'" controls autoplay playsinline></video>';
     else if(a.tipo==="pdf")c.innerHTML='<iframe src="'+esc(a.ver)+'" title="'+esc(a.nome)+'"></iframe>';
     else{location.href=a.baixar;return}
+    if(a.legenda)c.insertAdjacentHTML("afterend",'<div class="lb-leg" id="lbLeg"><p>'+esc(a.legenda)+'</p><button class="btn" data-copiar-leg="'+esc(a.id)+'">Copiar</button></div>');
     $("lb").hidden=false;$("lbFechar").focus();
   }
-  function fecharLb(){$("lb").hidden=true;$("lbCorpo").innerHTML=""}
+  function fecharLb(){$("lb").hidden=true;$("lbCorpo").innerHTML="";var l=$("lbLeg");if(l)l.remove()}
 
   // baixar tudo: um .zip quando cabe na memória; senão, um arquivo de cada vez
   function baixarTudo(){
@@ -328,6 +344,7 @@ html.apple .rodape .wrap{justify-content:center;flex-direction:column;align-item
 
   document.addEventListener("click",function(e){var b;
     if((b=e.target.closest("[data-f]"))){filtro=b.dataset.f;render();return}
+    if((b=e.target.closest("[data-copiar-leg]"))){copiarLegenda(b.dataset.copiarLeg);return}
     if((b=e.target.closest("[data-ver]"))){ver(b.dataset.ver);return}
   });
   $("lbFechar").onclick=fecharLb;
