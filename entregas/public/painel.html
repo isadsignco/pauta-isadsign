@@ -141,6 +141,37 @@ main{max-width:1600px;margin:0 auto;padding:clamp(24px,3vw,48px) var(--gut) 80px
 .solta b{font-weight:900;font-style:italic;font-size:clamp(1.3rem,1.8vw,2.2rem);letter-spacing:-.03em;color:var(--lima);pointer-events:none}
 .solta span{pointer-events:none;color:var(--bege);font-size:.88rem}
 .solta.arrasta{background:rgba(154,188,5,.12)}
+.chave-lin{display:flex;align-items:flex-start;gap:12px}
+.chave-lin .txt{flex:1;min-width:0}
+.chave-lin b{display:block;font-weight:800;font-size:1rem}
+.chave-lin small{display:block;color:var(--bege);font-size:.82rem;margin-top:2px}
+.chave{flex:none;width:3.1rem;height:1.8rem;border-radius:var(--r-pill);border:1.5px solid var(--linha-forte);background:var(--grafite-3);position:relative;padding:0;transition:background .2s,border-color .2s}
+.chave::after{content:"";position:absolute;top:2px;left:2px;width:calc(1.8rem - 7px);height:calc(1.8rem - 7px);border-radius:50%;background:var(--creme);transition:transform .2s}
+.chave[aria-checked="true"]{background:var(--pink);border-color:var(--pink)}
+.chave[aria-checked="true"]::after{transform:translateX(1.3rem)}
+.chave:disabled{opacity:.5}
+.marca-status{border-radius:16px;background:var(--grafite-2);padding:.75rem .9rem;font-size:.86rem;display:flex;flex-direction:column;gap:8px}
+.marca-status .tr{height:6px;border-radius:var(--r-pill);background:var(--grafite-3);overflow:hidden}
+.marca-status .tr i{display:block;height:100%;background:var(--lima);border-radius:inherit;transition:width .3s}
+.marca-status .erro{color:var(--pink)}
+.chip.marca-ok{background:none;border:1.5px solid var(--lima);color:var(--lima)}
+.chip.marca-falta{background:none;border:1.5px dashed var(--amarelo);color:var(--amarelo)}
+.escolha-pasta{display:flex;flex-direction:column;gap:8px}
+.pastas-bt{display:flex;flex-wrap:wrap;gap:8px}
+.pasta-op{display:inline-flex;align-items:center;border:1.5px solid var(--linha-forte);border-radius:var(--r-pill);overflow:hidden}
+.pasta-op button{background:none;border:0;color:var(--creme);font-weight:800;font-size:.9rem;padding:.5rem .95rem;display:inline-flex;align-items:center;gap:6px}
+.pasta-op button small{font-size:.72rem;font-weight:800;opacity:.75}
+.pasta-op .tira{padding:.5rem .7rem .5rem .2rem;color:var(--bege)}
+.pasta-op .tira:hover{color:var(--pink)}
+.pasta-op:hover{border-color:var(--creme)}
+.pasta-op.sel{background:var(--pink);border-color:var(--pink)}
+.pasta-op.sel button{color:var(--creme);font-style:italic}
+.pasta-nova{background:none;border:1.5px dashed var(--lima);color:var(--lima);border-radius:var(--r-pill);padding:.5rem .95rem;font-weight:800;font-size:.9rem}
+.nova-pasta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nova-pasta .inp{flex:1 1 220px}
+.solta .destino{pointer-events:none;font-style:normal;font-weight:800;color:var(--creme);font-size:.95rem}
+.solta.pisca{background:rgba(233,52,158,.14)}
+.enviar-aqui{font-size:.78rem;margin-left:6px}
 .envio-cfg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
 .fila{display:flex;flex-direction:column;gap:8px}
 .up{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;background:var(--grafite-2);border-radius:14px;padding:10px 12px}
@@ -257,6 +288,7 @@ main{max-width:1600px;margin:0 auto;padding:clamp(24px,3vw,48px) var(--gut) 80px
 <div class="rodape"><span><b>@</b>isadsign.co</span></div>
 
 <script src="/tema.js"></script>
+<script src="/marca.js"></script>
 <script>
 (function(){
   var T=window.TemaEntregas,$=function(i){return document.getElementById(i)};
@@ -369,9 +401,9 @@ main{max-width:1600px;margin:0 auto;padding:clamp(24px,3vw,48px) var(--gut) 80px
         '<div class="acoes"><a class="btn btn-linha" href="'+esc(linkCli(c,true))+'" target="_blank" rel="noopener">Ver como o cliente ↗</a></div></div>'+
       '<div class="colunas"><div>'+
         '<section class="caixa"><div class="caixa-cab"><h2 class="secao-tit">Enviar arquivos</h2><span class="mini">qualquer tamanho · reels, posts, PDFs</span></div>'+
-          '<div class="envio-cfg"><label><span class="etq">Pasta dentro de '+esc(c.nome)+' (opcional)</span><input class="inp" id="pastaEnv" list="pastasUsadas" maxlength="60" value="'+esc(pastaEnvio)+'" placeholder="Ex.: Novembro, Campanha de Natal"></label><button class="btn-texto" id="semPasta">sem pasta</button></div>'+
-          '<datalist id="pastasUsadas">'+uniq(c.lista.map(function(a){return a.pasta}).filter(Boolean).concat(MESES)).map(function(p){return '<option value="'+esc(p)+'">'}).join("")+'</datalist>'+
-          '<label class="solta" id="solta"><input type="file" id="arqs" multiple><b>Solte os arquivos aqui</b><span>ou toque para escolher · envio continua mesmo com arquivos grandes</span></label>'+
+          '<div class="escolha-pasta"><span class="etq">Enviar para qual pasta de '+esc(c.nome)+'?</span><div class="pastas-bt" id="pastasBt"></div>'+
+            '<form class="nova-pasta" id="novaPastaF" hidden><input class="inp" id="novaPastaNome" maxlength="60" placeholder="Nome da nova pasta (ex.: Campanha de Natal)"><button class="btn btn-lima btn-mini" type="submit">Criar</button><button class="btn-texto" type="button" id="novaPastaX">cancelar</button></form></div>'+
+          '<label class="solta" id="solta"><input type="file" id="arqs" multiple><b>Solte os arquivos aqui</b><em class="destino" id="destinoEnv"></em><span>ou toque para escolher · envio continua mesmo com arquivos grandes</span></label>'+
           '<div class="fila" id="fila"></div></section>'+
         '<section class="caixa"><div class="caixa-cab"><h2 class="secao-tit">No ar agora</h2><span class="mini">some '+(visao.validadeDias||30)+' dias depois do envio</span></div><div id="listaArqs"></div></section>'+
       '</div><div>'+
@@ -381,21 +413,22 @@ main{max-width:1600px;margin:0 auto;padding:clamp(24px,3vw,48px) var(--gut) 80px
           '<div class="linha-bt"><button class="btn btn-pink btn-mini" data-copiar="msg">Copiar mensagem pronta</button><button class="btn btn-linha btn-mini" data-copiar="direto" title="Link que já entra sem digitar o código">Link que já entra</button><button class="btn-texto" id="novoCod">trocar código</button></div>'+
           '<p class="mini" style="margin:0">Trocar o código desconecta quem já entrou.</p></section>'+
         '<section class="caixa"><div class="caixa-cab"><h2 class="secao-tit">Acessos do cliente</h2><span class="mini">horário de Brasília</span></div><div id="acessos"></div></section>'+
+        paginaHTML()+
         identHTML()+
         '<section class="caixa"><div class="caixa-cab"><h2 class="secao-tit">Pasta</h2></div><div class="linha-bt" style="display:flex;gap:8px;flex-wrap:wrap">'+
           '<button class="btn btn-linha btn-mini" id="btOculta">'+(c.oculto?"Mostrar de novo":"Esconder pasta")+'</button>'+
           (c.origem==="manual"||c.foraDemandas?'<button class="btn btn-linha btn-mini" id="btApagaPasta" style="border-color:var(--pink);color:var(--pink)">Apagar pasta e arquivos</button>':'')+
           '</div><p class="mini" style="margin:0">'+(c.oculto?"Escondida: o link não abre para o cliente.":"Esconder fecha o link para o cliente sem apagar nada.")+'</p></section>'+
       '</div></div>';
-    verTodos=false;pintarArquivos();pintarAcessos();pintarFila();ligarEnvio();
+    verTodos=false;pintarArquivos();pintarAcessos();pintarFila();ligarEnvio();pintarMarca();
   }
   function uniq(a){var v={};return a.filter(function(x){if(v[x])return false;v[x]=1;return true})}
 
   function pintarArquivos(){
-    var c=aberta,l=c.lista;
+    var c=aberta,l=c.lista;pintarMarca();
     if(!l.length){$("listaArqs").innerHTML='<div class="vazio">Nada no ar nesta pasta.</div>';return}
     var grupos=[],por={};l.forEach(function(a){var g=a.pasta||"Sem pasta";if(!por[g]){por[g]=[];grupos.push(g)}por[g].push(a)});
-    $("listaArqs").innerHTML=grupos.map(function(g){return '<div class="arqs-grupo"><h3>'+esc(g)+' <span class="chip">'+por[g].length+'</span></h3>'+por[g].map(linhaArq).join("")+'</div>'}).join("");
+    pintarEscolhaPastas();$("listaArqs").innerHTML=grupos.map(function(g){return '<div class="arqs-grupo"><h3>'+esc(g)+' <span class="chip">'+por[g].length+'</span> <button type="button" class="btn-texto enviar-aqui" data-enviar-em="'+esc(g)+'">+ enviar para esta pasta</button></h3>'+por[g].map(linhaArq).join("")+'</div>'}).join("");
   }
   function baixadoEm(id){var ev=(aberta.acessos||[]).find(function(x){return x.tipo==="baixou"&&x.arq===id});
     if(ev)return ev.em;var z=(aberta.acessos||[]).find(function(x){return x.tipo==="zip"});var a=aberta.lista.find(function(x){return x.id===id});
@@ -414,10 +447,15 @@ main{max-width:1600px;margin:0 auto;padding:clamp(24px,3vw,48px) var(--gut) 80px
       return '<div class="ac-ev '+esc(x.tipo)+'"><span class="hr">'+hora(x.em)+'</span><span class="ic">'+(ICO_AC[x.tipo]||ICO_AC.abriu)+'</span><div class="o"><b>'+esc(t)+'</b><small>'+esc((x.disp||"")+ate)+'</small></div></div>'}).join("")+'</div>'}).join("")+
       (ev.length>15?'<button class="btn-texto" id="acTodos">'+(verTodos?"mostrar menos":"ver todos os "+ev.length+" registros")+'</button>':'');
     var b=$("acTodos");if(b)b.onclick=function(){verTodos=!verTodos;pintarAcessos()}}
+  function chipMarca(a){if(!aberta||!aberta.marca||!a.marcavel)return "";
+    var st=estadoMarca[aberta.id+"/"+a.id];
+    if(a.marcada)return '<span class="chip marca-ok" title="O cliente recebe a versão com marca d\'água">com marca</span>';
+    if(st&&st.erro)return '<span class="chip marca-falta" title="'+esc(st.erro)+'">marca falhou</span>';
+    return '<span class="chip marca-falta" title="O cliente vê \'preparando\' até a cópia com marca ficar pronta">'+(st?"marcando…":"sem marca ainda")+'</span>'}
   function linhaArq(a){
     var d=diasAte(a.expira),th=a.tipo==="imagem"&&!/heic$/i.test(a.nome)?'<img src="'+esc(a.ver)+'" alt="" loading="lazy">':a.tipo==="video"?'<video src="'+esc(a.ver)+'#t=0.5" preload="metadata" muted playsinline></video>':esc(((/\.([a-z0-9]{1,4})$/i.exec(a.nome)||[])[1]||"ARQ").toUpperCase());
     return '<div class="arq"><a class="th" href="'+esc(a.ver)+'" target="_blank" rel="noopener" aria-label="Abrir '+esc(a.nome)+'">'+th+'</a>'+
-      '<div class="o"><b>'+esc(a.nome)+'</b><div class="meta"><span>'+T.bytes(a.tamanho)+'</span><span>enviado '+quando(a.enviado)+'</span>'+(baixadoEm(a.id)?'<span class="chip baixado">baixado '+diaHora(baixadoEm(a.id))+'</span>':'<span class="chip nao-baixado">não baixado</span>')+'<span class="chip '+(d<=5?"pink":"linha")+'">'+(d<=1?"some hoje":"some em "+d+" dias")+'</span></div></div>'+
+      '<div class="o"><b>'+esc(a.nome)+'</b><div class="meta"><span>'+T.bytes(a.tamanho)+'</span><span>enviado '+quando(a.enviado)+'</span>'+(baixadoEm(a.id)?'<span class="chip baixado">baixado '+diaHora(baixadoEm(a.id))+'</span>':'<span class="chip nao-baixado">não baixado</span>')+'<span class="chip '+(d<=5?"pink":"linha")+'">'+(d<=1?"some hoje":"some em "+d+" dias")+'</span>'+chipMarca(a)+'</div></div>'+
       '<div class="ac"><a class="ico" href="'+esc(a.baixar)+'" download aria-label="Baixar" title="Baixar"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg></a>'+
       '<button class="ico" data-renova="'+a.id+'" aria-label="Mais 30 dias" title="Deixar mais 30 dias a partir de hoje"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/></svg></button>'+
       '<button class="ico perigo" data-apaga="'+a.id+'" aria-label="Apagar" title="Apagar agora"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button></div></div>';
@@ -430,10 +468,86 @@ main{max-width:1600px;margin:0 auto;padding:clamp(24px,3vw,48px) var(--gut) 80px
     ["dragenter","dragover"].forEach(function(ev){s.addEventListener(ev,function(e){e.preventDefault();s.classList.add("arrasta")})});
     ["dragleave","drop"].forEach(function(ev){s.addEventListener(ev,function(e){e.preventDefault();s.classList.remove("arrasta")})});
     s.addEventListener("drop",function(e){adicionar(e.dataTransfer.files)});
-    $("pastaEnv").oninput=function(){pastaEnvio=this.value};
-    $("semPasta").onclick=function(){pastaEnvio="";$("pastaEnv").value=""};
+    var c=aberta;pastaEnvio=pastaInicial(c);pintarEscolhaPastas();
+    $("novaPastaF").onsubmit=function(e){e.preventDefault();var n=$("novaPastaNome").value.replace(/\s+/g," ").trim();if(!n)return $("novaPastaNome").focus();
+      var achada=pastasDe(c).find(function(p){return p.toLowerCase()===n.toLowerCase()});n=achada||n;
+      lembrarPasta(c.id,n);escolherPasta(n);this.hidden=true;this.reset()};
+    $("novaPastaX").onclick=function(){$("novaPastaF").hidden=true;$("novaPastaF").reset()};
   }
-  function adicionar(files){[].forEach.call(files||[],function(f){fila.push({id:Math.random().toString(36).slice(2),f:f,cli:aberta.id,cliNome:aberta.nome,pasta:pastaEnvio.trim(),env:0,st:"espera"})});pintarFila();proximo()}
+  /* ---------- escolha da pasta de envio ----------
+     As pastas são os nomes já usados nos arquivos do cliente + as que você criou aqui
+     (guardadas neste navegador, para continuarem na lista mesmo vazias). */
+  function chavePastas(id){return "entregas:pastas:"+id}
+  function lembradas(id){try{return JSON.parse(ls(chavePastas(id))||"[]")}catch(e){return[]}}
+  function lembrarPasta(id,n){if(!n)return;var l=lembradas(id).filter(function(x){return x!==n});l.unshift(n);ls(chavePastas(id),JSON.stringify(l.slice(0,40)))}
+  function esquecerPasta(id,n){ls(chavePastas(id),JSON.stringify(lembradas(id).filter(function(x){return x!==n})))}
+  function pastasDe(c){return uniq(c.lista.map(function(a){return a.pasta}).filter(Boolean).concat(lembradas(c.id)))}
+  function pastaInicial(c){var u=ls("entregas:ultima:"+c.id);if(u!==null&&(u===""||pastasDe(c).indexOf(u)>=0))return u;return pastasDe(c)[0]||""}
+  function escolherPasta(n){pastaEnvio=n;if(aberta)ls("entregas:ultima:"+aberta.id,n);pintarEscolhaPastas()}
+  function pintarEscolhaPastas(){var el=$("pastasBt");if(!el||!aberta)return;var c=aberta,lista=pastasDe(c),qtd={};
+    c.lista.forEach(function(a){if(a.pasta)qtd[a.pasta]=(qtd[a.pasta]||0)+1});
+    el.innerHTML=lista.map(function(p){var vazia=!qtd[p];return '<span class="pasta-op'+(p===pastaEnvio?" sel":"")+'"><button type="button" data-pasta="'+esc(p)+'" aria-pressed="'+(p===pastaEnvio)+'">'+esc(p)+(qtd[p]?' <small>'+qtd[p]+'</small>':'')+'</button>'+
+        (vazia?'<button type="button" class="tira" data-tira-pasta="'+esc(p)+'" aria-label="Tirar '+esc(p)+' da lista" title="Tirar da lista">×</button>':'')+'</span>'}).join("")+
+      '<span class="pasta-op'+(pastaEnvio===""?" sel":"")+'"><button type="button" data-pasta="" aria-pressed="'+(pastaEnvio==="")+'">Sem pasta</button></span>'+
+      '<button type="button" class="pasta-nova" id="btNovaPasta">+ Nova pasta</button>';
+    var d=$("destinoEnv");if(d)d.textContent="vão para: "+(pastaEnvio||"Sem pasta")}
+  document.addEventListener("click",function(e){var b;
+    if((b=e.target.closest("[data-pasta]"))&&b.closest("#pastasBt")){escolherPasta(b.dataset.pasta);return}
+    if((b=e.target.closest("[data-tira-pasta]"))){esquecerPasta(aberta.id,b.dataset.tiraPasta);if(pastaEnvio===b.dataset.tiraPasta)escolherPasta(pastasDe(aberta)[0]||"");else pintarEscolhaPastas();return}
+    if(e.target.closest("#btNovaPasta")){$("novaPastaF").hidden=false;$("novaPastaNome").focus();return}
+    if((b=e.target.closest("[data-enviar-em]"))){escolherPasta(b.dataset.enviarEm==="Sem pasta"?"":b.dataset.enviarEm);var s=$("solta");if(s){s.scrollIntoView({behavior:"smooth",block:"center"});s.classList.add("pisca");setTimeout(function(){s.classList.remove("pisca")},900)}return}
+  });
+  /* ---------- página do cliente: Apple Style e marca d'água ---------- */
+  function clientePorId(id){return (aberta&&aberta.id===id)?aberta:cliPor(id)}
+  function pendentesMarca(c){return (c.lista||[]).filter(function(a){return a.marcavel&&!a.marcada})}
+  function paginaHTML(){var c=aberta;
+    return '<section class="caixa"><div class="caixa-cab"><h2 class="secao-tit">Página do cliente</h2></div>'+
+      '<div class="chave-lin"><div class="txt"><b>Estética Apple Style</b><small>Fundo claro, letras do sistema da Apple, cartões grandes e limpos. A logo e a cor principal do cliente continuam.</small></div>'+
+        '<button class="chave" role="switch" id="chApple" aria-checked="'+(c.estilo==="apple")+'" aria-label="Estética Apple Style"></button></div>'+
+      '<div class="chave-lin"><div class="txt"><b>Marca d\'água nos arquivos</b><small>O cliente vê e baixa fotos, vídeos e PDFs com “'+esc(window.MarcaDagua?MarcaDagua.texto:"@isadsign.co")+'” por cima. O original fica guardado: desligou, ele volta a baixar sem marca. Pacotes .zip não recebem marca.</small></div>'+
+        '<button class="chave" role="switch" id="chMarca" aria-checked="'+!!c.marca+'" aria-label="Marca d\'água nos arquivos"></button></div>'+
+      '<div class="marca-status" id="marcaStatus" hidden></div></section>'}
+  var filaMarca=[],marcando=null,estadoMarca={};
+  function enfileirarMarca(cli,arq,nome,mime,arquivo){var k=cli+"/"+arq;if(estadoMarca[k]&&!estadoMarca[k].erro)return;estadoMarca[k]={};
+    filaMarca.push({cli:cli,arq:arq,nome:nome,mime:mime,f:arquivo||null});pintarMarca();proximaMarca()}
+  function pintarMarca(){var el=$("marcaStatus");if(!el||!aberta)return;
+    if(!aberta.marca){el.hidden=true;return}
+    var falta=pendentesMarca(aberta),erros=falta.filter(function(a){var st=estadoMarca[aberta.id+"/"+a.id];return st&&st.erro}),na=filaMarca.filter(function(x){return x.cli===aberta.id}).length+(marcando&&marcando.cli===aberta.id?1:0);
+    el.hidden=false;
+    if(marcando&&marcando.cli===aberta.id){var pc=Math.round((marcando.p||0)*100);
+      el.innerHTML='<span>'+esc(marcando.msg||"Aplicando a marca…")+' <b>'+esc(marcando.nome)+'</b>'+(na>1?' · faltam '+(na-1)+' depois deste':'')+'</span><span class="tr"><i style="width:'+pc+'%"></i></span><span class="mini" style="color:var(--bege)">Deixe esta aba aberta. Vídeo demora uns minutos (cerca de 3x a duração dele).</span>'}
+    else if(falta.length){el.innerHTML='<span>'+(erros.length?'<span class="erro">Não deu para marcar '+erros.length+' arquivo'+(erros.length>1?'s':'')+'. Passe o mouse em “marca falhou” para ver o motivo.</span> ':'')+falta.length+(falta.length===1?' arquivo ainda não tem':' arquivos ainda não têm')+' a cópia com marca. Até ficar pronto, o cliente vê “preparando”.</span><button class="btn btn-lima btn-mini" id="btMarcar" style="align-self:flex-start">Preparar agora</button>'}
+    else el.innerHTML='<span>Tudo pronto: o cliente só recebe as versões com marca d\'água.</span>'}
+  function proximaMarca(){if(marcando)return;var x=filaMarca.shift();if(!x)return;marcando=x;x.p=0;pintarMarca();
+    var obter=x.f?Promise.resolve(x.f):(function(){var c=clientePorId(x.cli),a=c&&(c.lista||[]).find(function(i){return i.id===x.arq});
+      if(!a||!a.baixar)return Promise.reject(new Error("Arquivo não encontrado"));x.msg="Baixando o original…";pintarMarca();
+      return fetch(a.baixar).then(function(r){if(!r.ok)throw new Error("Não deu para baixar o original ("+r.status+")");return r.blob()})})();
+    obter.then(function(arq){return MarcaDagua.gerar(arq,x.nome,x.mime||arq.type,function(p,msg){x.p=p;x.msg=msg;pintarMarca()})})
+    .then(function(g){x.msg="Enviando a versão com marca…";x.p=0;pintarMarca();return enviarCopiaMarca(x,g)})
+    .then(function(){delete estadoMarca[x.cli+"/"+x.arq];var c=clientePorId(x.cli),a=c&&(c.lista||[]).find(function(i){return i.id===x.arq});if(a)a.marcada=true})
+    .catch(function(e){estadoMarca[x.cli+"/"+x.arq]={erro:e.message||"falhou"}})
+    .then(function(){marcando=null;if(aberta&&aberta.id===x.cli){pintarArquivos()}pintarMarca();
+      if(!filaMarca.length){if(aberta&&aberta.id===x.cli)abrirPastaSilencioso()}proximaMarca()})}
+  function enviarCopiaMarca(x,g){var partes=[],ini,blob=g.blob,total=Math.max(1,Math.ceil(blob.size/PARTE));
+    return api("/api/admin/envio/inicio",{metodo:"POST",corpo:{cliente:x.cli,nome:g.nome,tipo:g.tipo,marcaDe:x.arq}}).then(function(d){ini=d;var n=0;
+      function uma(){n++;if(n>total)return Promise.resolve();var pedaco=blob.slice((n-1)*PARTE,Math.min(blob.size,n*PARTE)),base=(n-1)*PARTE,tent=0;
+        var url="/api/admin/envio/parte?cliente="+x.cli+"&arquivo="+d.arquivo+"&envio="+encodeURIComponent(d.envio)+"&n="+n+"&marca=1";
+        function vai(){return xhrParte(url,pedaco,function(l){x.p=(base+l)/blob.size;pintarMarca()}).catch(function(e){if(++tent<4)return new Promise(function(r){setTimeout(r,1500*tent)}).then(vai);throw e})}
+        return vai().then(function(p){partes.push(p);return uma()})}
+      return uma()}).then(function(){return api("/api/admin/envio/fim",{metodo:"POST",corpo:{cliente:x.cli,arquivo:ini.arquivo,envio:ini.envio,partes:partes,marca:true}})})
+    .catch(function(e){if(ini)api("/api/admin/envio/fim",{metodo:"POST",corpo:{cliente:x.cli,arquivo:ini.arquivo,envio:ini.envio,cancelar:true,marca:true}}).catch(function(){});throw e})}
+  function marcarPendentes(c){pendentesMarca(c).forEach(function(a){enfileirarMarca(c.id,a.id,a.nome,a.mime,null)})}
+  document.addEventListener("click",function(e){var b;
+    if((b=e.target.closest("#chApple"))){var novo=aberta.estilo==="apple"?"":"apple";b.disabled=true;
+      api("/api/admin/clientes/"+aberta.id,{metodo:"PATCH",corpo:{estilo:novo}}).then(function(){aberta.estilo=novo;b.setAttribute("aria-checked",String(novo==="apple"));aviso(novo?"Apple Style ligado na página do cliente":"Página volta à identidade do cliente");carregar()})
+        .catch(function(er){aviso(er.message)}).then(function(){b.disabled=false});return}
+    if((b=e.target.closest("#chMarca"))){var liga=!aberta.marca;b.disabled=true;
+      api("/api/admin/clientes/"+aberta.id,{metodo:"PATCH",corpo:{marca:liga}}).then(function(){aberta.marca=liga;b.setAttribute("aria-checked",String(liga));
+        aviso(liga?"Marca d'água ligada":"Marca d'água desligada: o cliente volta a baixar os originais");carregar();pintarArquivos();pintarMarca();if(liga)marcarPendentes(aberta)})
+        .catch(function(er){aviso(er.message)}).then(function(){b.disabled=false});return}
+    if(e.target.closest("#btMarcar")){pendentesMarca(aberta).forEach(function(a){var k=aberta.id+"/"+a.id;if(estadoMarca[k]&&estadoMarca[k].erro)delete estadoMarca[k]});marcarPendentes(aberta);return}
+  });
+  function adicionar(files){if(aberta&&pastaEnvio)lembrarPasta(aberta.id,pastaEnvio);[].forEach.call(files||[],function(f){fila.push({id:Math.random().toString(36).slice(2),f:f,cli:aberta.id,cliNome:aberta.nome,pasta:pastaEnvio.trim(),env:0,st:"espera"})});pintarFila();proximo()}
   function pintarFila(){var el=$("fila");if(!el)return;var vis=fila.filter(function(x){return x.cli===(aberta&&aberta.id)});
     el.innerHTML=vis.map(function(x){var p=x.f.size?x.env/x.f.size*100:100;
       return '<div class="up'+(x.st==="erro"?" erro":x.st==="ok"?" ok":"")+'"><b title="'+esc(x.f.name)+'">'+esc(x.f.name)+'</b><small>'+(x.st==="ok"?"enviado":x.st==="erro"?esc(x.msg||"falhou")+' · <button class="btn-texto" data-tentar="'+x.id+'">tentar de novo</button>':x.st==="espera"?"na fila · "+T.bytes(x.f.size):Math.floor(p)+"% de "+T.bytes(x.f.size))+'</small><span class="tr"><i style="width:'+p.toFixed(1)+'%"></i></span></div>'}).join("")}
@@ -453,7 +567,7 @@ main{max-width:1600px;margin:0 auto;padding:clamp(24px,3vw,48px) var(--gut) 80px
       }
       return uma();
     }).then(function(){return api("/api/admin/envio/fim",{metodo:"POST",corpo:{cliente:x.cli,arquivo:ini.arquivo,envio:ini.envio,partes:partes}})})
-    .then(function(){x.st="ok";x.env=f.size})
+    .then(function(){x.st="ok";x.env=f.size;var cl=clientePorId(x.cli);if(cl&&cl.marca&&window.MarcaDagua&&MarcaDagua.aceita(f.name,f.type))enfileirarMarca(x.cli,ini.arquivo,f.name,f.type,f)})
     .catch(function(e){x.st="erro";x.msg=e.message;if(ini)api("/api/admin/envio/fim",{metodo:"POST",corpo:{cliente:x.cli,arquivo:ini.arquivo,envio:ini.envio,cancelar:true}}).catch(function(){})})
     .then(function(){enviando--;pintarFila();
       if(!fila.some(function(i){return i.st==="espera"||i.st==="enviando"})){var oks=fila.filter(function(i){return i.st==="ok"}).length;if(oks)aviso(oks===1?"Arquivo no ar":oks+" arquivos no ar");
@@ -461,7 +575,7 @@ main{max-width:1600px;margin:0 auto;padding:clamp(24px,3vw,48px) var(--gut) 80px
       proximo()});
   }
   function abrirPastaSilencioso(){var id=aberta.id;api("/api/admin/clientes/"+id).then(function(d){if(aberta&&aberta.id===id){aberta=d;pintarArquivos();pintarAcessos();var ch=document.querySelector(".abre-cab .chip.lima");if(ch)ch.textContent=d.arquivos+" "+(d.arquivos===1?"arquivo":"arquivos")}})}
-  window.addEventListener("beforeunload",function(e){if(enviando){e.preventDefault();e.returnValue=""}});
+  window.addEventListener("beforeunload",function(e){if(enviando||marcando||filaMarca.length){e.preventDefault();e.returnValue=""}});
   // com a pasta aberta, os acessos novos aparecem sozinhos (a cada minuto)
   setInterval(function(){if(!aberta||document.hidden||enviando||!ls(K))return;var id=aberta.id,antes=JSON.stringify(aberta.acessos||[]);
     api("/api/admin/clientes/"+id).then(function(d){if(!aberta||aberta.id!==id||JSON.stringify(d.acessos||[])===antes)return;aberta=d;pintarArquivos();pintarAcessos();

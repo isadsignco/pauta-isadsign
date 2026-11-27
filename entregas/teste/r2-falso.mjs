@@ -72,7 +72,9 @@ export function assetsFalsos(pasta) {
   return {
     async fetch(req) {
       const u = new URL(req.url);
-      try { const b = await readFile(path.join(pasta, decodeURIComponent(u.pathname))); return new Response(b, { headers: { "content-type": u.pathname.endsWith(".html") ? "text/html" : "application/octet-stream" } }); }
+      try { const b = await readFile(path.join(pasta, decodeURIComponent(u.pathname))); const ext = (u.pathname.match(/\.([a-z0-9]+)$/) || [])[1];
+        const tipo = { html: "text/html", js: "text/javascript", mjs: "text/javascript", css: "text/css", svg: "image/svg+xml", json: "application/json" }[ext] || "application/octet-stream";
+        return new Response(b, { headers: { "content-type": tipo } }); }
       catch { return new Response("404", { status: 404 }); }
     }
   };

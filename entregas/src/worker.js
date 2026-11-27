@@ -9,6 +9,9 @@
      cli/<id>.json          cliente: nome, slug, código, identidade, renovações
      logo/<id>              logo do cliente
      arq/<id>/<arquivo>     arquivos entregues (metadados: nome, pasta, enviado)
+     wm/<id>/<arquivo>      cópia do arquivo com marca d'água (gerada no painel da Isa).
+                            Quando a marca d'água do cliente está ligada, o cliente só
+                            recebe esta cópia; o original nunca sai do servidor para ele.
 */
 
 const DIA = 86400000;
@@ -97,10 +100,10 @@ async function tokenValido(env, tok, tipo) {
 }
 function bearer(req) { const h = req.headers.get("authorization") || ""; return h.startsWith("Bearer ") ? h.slice(7) : ""; }
 async function exigeAdmin(env, req) { return !!(await tokenValido(env, bearer(req), "adm")); }
-async function linkArquivo(env, cliId, arqId, baixar, adm, horas = 6) {
+async function linkArquivo(env, cliId, arqId, baixar, adm, horas = 6, comMarca = false) {
   const exp = Date.now() + horas * 3600000;
-  const corpo = `f.${cliId}.${arqId}.${exp}${adm ? ".a" : ""}`;
-  return `/api/f/${cliId}/${arqId}?e=${exp}&s=${await assinar(env, corpo)}${baixar ? "&d=1" : ""}${adm ? "&a=1" : ""}`;
+  const corpo = `f.${cliId}.${arqId}.${exp}${adm ? ".a" : ""}${comMarca ? ".m" : ""}`;
+  return `/api/f/${cliId}/${arqId}?e=${exp}&s=${await assinar(env, corpo)}${baixar ? "&d=1" : ""}${adm ? "&a=1" : ""}${comMarca ? "&m=1" : ""}`;
 }
 
 /* ---------------- arquivos ---------------- */
@@ -112,13 +115,29 @@ function tipoDe(nome, mime) {
   if (/\.(zip|rar|7z)$/.test(n)) return "zip";
   return "outro";
 }
+/* ---------------- marca d'água ----------------
+   Fotos, vídeos e PDFs ganham uma cópia com marca d'água, feita no navegador da Isa
+   (o Worker do plano grátis não tem fôlego para processar imagem e vídeo).
+   Com a marca ligada, o cliente só recebe essa cópia. Pacotes (.zip) e outros
+   tipos não têm como receber marca e continuam como estão. */
+function marcaAtiva(c) { return !!(c && c.marca && c.marca.ativo); }
+function marcavel(tipo, nome) { return (tipo === "video" || tipo === "pdf" || tipo === "imagem") && !/\.svg$/i.test(String(nome || "")); }
+async function copiasComMarca(env, cliId) {
+  const objs = await listarTudo(env, "wm/" + cliId + "/", { include: ["customMetadata", "httpMetadata"] });
+  const m = new Map();
+  for (const o of objs) m.set(o.key.split("/")[2], { tamanho: o.size, nome: (o.customMetadata || {}).nome || "", mime: (o.httpMetadata && o.httpMetadata.contentType) || "" });
+  return m;
+}
 function expiraDe(cli, obj) {
   const md = obj.customMetadata || {};
   const base = cli.renovado && cli.renovado[obj.key.split("/")[2]];
   return base || new Date(+new Date(md.enviado || obj.uploaded) + VALIDADE_DIAS * DIA).toISOString();
 }
-async function arquivosDe(env, cli, comLinks, adm) {
+// adm = links da Isa (não contam como acesso). comMarca = a Isa vendo a pasta como o cliente vê.
+async function arquivosDe(env, cli, comLinks, adm, comMarca = false) {
   const objs = await listarTudo(env, "arq/" + cli.id + "/", { include: ["customMetadata", "httpMetadata"] });
+  const wm = await copiasComMarca(env, cli.id);
+  const aplicar = marcaAtiva(cli) && (!adm || comMarca); // o que este pedido vai receber
   const agora = Date.now();
   const lista = [];
   for (const o of objs) {
@@ -127,7 +146,13 @@ async function arquivosDe(env, cli, comLinks, adm) {
     if (+new Date(expira) <= agora) continue;
     const id = o.key.split("/")[2];
     const item = { id, nome: md.nome || id, pasta: md.pasta || "", tipo: md.tipo || tipoDe(md.nome || "", o.httpMetadata && o.httpMetadata.contentType), mime: (o.httpMetadata && o.httpMetadata.contentType) || "", tamanho: o.size, enviado: md.enviado || new Date(o.uploaded).toISOString(), expira };
-    if (comLinks) { item.ver = await linkArquivo(env, cli.id, id, false, adm); item.baixar = await linkArquivo(env, cli.id, id, true, adm); }
+    const copia = wm.get(id), podeMarcar = marcavel(item.tipo, item.nome);
+    if (adm && !comMarca) { item.marcavel = podeMarcar; item.marcada = !!copia; item.tamanhoMarca = copia ? copia.tamanho : 0; }
+    if (aplicar && podeMarcar) {
+      if (!copia) { item.preparando = true; lista.push(item); continue; } // sem link até a cópia com marca existir
+      item.comMarca = true; item.tamanho = copia.tamanho; if (copia.nome) item.nome = copia.nome; if (copia.mime) item.mime = copia.mime;
+    }
+    if (comLinks) { item.ver = await linkArquivo(env, cli.id, id, false, adm, 6, comMarca); item.baixar = await linkArquivo(env, cli.id, id, true, adm, 6, comMarca); }
     lista.push(item);
   }
   lista.sort((a, b) => (b.enviado > a.enviado ? 1 : -1));
@@ -136,15 +161,26 @@ async function arquivosDe(env, cli, comLinks, adm) {
 function nomeArquivoSeguro(n) { return texto(n, 180).replace(/[\\/:*?"<>|]/g, "_") || "arquivo"; }
 
 async function servirArquivo(env, req, cliId, arqId, url, ctx) {
-  const e = +url.searchParams.get("e"), s = url.searchParams.get("s") || "", adm = !!url.searchParams.get("a");
-  if (!e || e < Date.now() || !(await iguais(s, await assinar(env, `f.${cliId}.${arqId}.${e}${adm ? ".a" : ""}`)))) return new Response("Link expirado. Atualize a página.", { status: 403 });
+  const e = +url.searchParams.get("e"), s = url.searchParams.get("s") || "", adm = !!url.searchParams.get("a"), pedeMarca = !!url.searchParams.get("m");
+  if (!e || e < Date.now() || !(await iguais(s, await assinar(env, `f.${cliId}.${arqId}.${e}${adm ? ".a" : ""}${pedeMarca ? ".m" : ""}`)))) return new Response("Link expirado. Atualize a página.", { status: 403 });
   const cli = await cliente(env, cliId);
   if (!cli) return new Response("Não encontrado", { status: 404 });
-  const chave = `arq/${cliId}/${arqId}`;
+  let chave = `arq/${cliId}/${arqId}`;
+  // vale a marca ligada AGORA (um link antigo não escapa dela)
+  if (marcaAtiva(cli) && (!adm || pedeMarca)) {
+    const orig = await env.ARQ.head(chave);
+    if (!orig) return new Response("Este arquivo não está mais disponível.", { status: 404 });
+    if (+new Date(expiraDe(cli, orig)) <= Date.now()) return new Response("Este arquivo expirou.", { status: 410 });
+    const md0 = orig.customMetadata || {};
+    if (marcavel(md0.tipo || tipoDe(md0.nome || "", orig.httpMetadata && orig.httpMetadata.contentType), md0.nome)) {
+      chave = `wm/${cliId}/${arqId}`;
+      if (!(await env.ARQ.head(chave))) return new Response("Este arquivo está sendo preparado. Tente de novo em alguns minutos.", { status: 409 });
+    }
+  }
   const range = req.headers.get("range");
   const obj = await env.ARQ.get(chave, range ? { range: req.headers } : {});
   if (!obj) return new Response("Este arquivo não está mais disponível.", { status: 404 });
-  if (+new Date(expiraDe(cli, obj)) <= Date.now()) return new Response("Este arquivo expirou.", { status: 410 });
+  if (chave.startsWith("arq/") && +new Date(expiraDe(cli, obj)) <= Date.now()) return new Response("Este arquivo expirou.", { status: 410 });
   const md = obj.customMetadata || {};
   const nome = nomeArquivoSeguro(md.nome || arqId);
   const h = new Headers();
@@ -184,6 +220,7 @@ function identidadePublica(c, extra = {}) {
     logo: c.logo ? `/api/logo/${c.id}?v=${encodeURIComponent(c.logo.v || "1")}` : "",
     logoAjuste: c.logo && c.logo.ajuste || null, logoFundo: c.logo && c.logo.fundo || "",
     instagram: c.instagram || "",
+    estilo: c.estilo === "apple" ? "apple" : "",
     ...extra
   };
 }
@@ -231,7 +268,8 @@ function resumoAdmin(c, arqs, log) {
     id: c.id, nome: c.nome, slug: c.slug, codigo: c.codigo, status: c.status || "", origem: c.demId ? "demandas" : "manual",
     maeId: c.maeId || "", foraDemandas: !!c.foraDemandas, manual: !!c.identManual, oculto: !!c.oculto,
     ident: identidadePublica(c), identDemandas: c.identDemandas || null,
-    arquivos: arqs ? arqs.length : 0, bytes: arqs ? arqs.reduce((s, a) => s + a.tamanho, 0) : 0,
+    estilo: c.estilo === "apple" ? "apple" : "", marca: marcaAtiva(c),
+    arquivos: arqs ? arqs.length : 0, bytes: arqs ? arqs.reduce((s, a) => s + a.tamanho + (a.tamanhoMarca || 0), 0) : 0,
     ultimoEnvio: arqs && arqs[0] ? arqs[0].enviado : "", atualizado: c.atualizado || ""
   };
 }
@@ -330,6 +368,11 @@ async function limpar(env) {
     const cli = porId[o.key.split("/")[1]];
     if (!cli || +new Date(expiraDe(cli, o)) <= agora) { lote.push(o.key); apagados++; bytes += o.size; }
   }
+  // cópias com marca d'água cujo original sumiu ou venceu
+  const vivosArq = new Set(objs.map(o => o.key.slice(4)).filter(k => lote.indexOf("arq/" + k) < 0));
+  for (const o of await listarTudo(env, "wm/")) {
+    if (!vivosArq.has(o.key.slice(3))) { lote.push(o.key); bytes += o.size; }
+  }
   for (let i = 0; i < lote.length; i += 1000) await env.ARQ.delete(lote.slice(i, i + 1000));
   // renovações de arquivos que já não existem
   for (const c of todos) {
@@ -383,7 +426,7 @@ async function api(req, env, url, ctx) {
     if (!c || c.oculto || normCodigo(c.codigo).slice(0, 4) !== t[2]) return erro("Entre com o código", 401);
     const isa = await ehIsa(env, req);
     if (!isa) await registrar(env, req, c.id, { tipo: "abriu" }, await sessaoDe(bearer(req))).catch(e => console.error("log", e));
-    return json({ ...identidadePublica(c), arquivos: await arquivosDe(env, c, true, isa), validadeDias: VALIDADE_DIAS });
+    return json({ ...identidadePublica(c), marca: marcaAtiva(c), arquivos: await arquivosDe(env, c, true, isa, isa), validadeDias: VALIDADE_DIAS });
   }
   if (p === "/api/c/evento" && m === "POST") {
     const t = await tokenValido(env, bearer(req), "cli");
@@ -409,7 +452,7 @@ async function api(req, env, url, ctx) {
     const todos = await clientes(env);
     const res = [];
     let total = 0;
-    for (const c of todos) { const a = await arquivosDe(env, c, false); total += a.reduce((s, x) => s + x.tamanho, 0); res.push(resumoAdmin(c, a, await lerLog(env, c.id))); }
+    for (const c of todos) { const a = await arquivosDe(env, c, false, true); total += a.reduce((s, x) => s + x.tamanho + (x.tamanhoMarca || 0), 0); res.push(resumoAdmin(c, a, await lerLog(env, c.id))); }
     return json({ clientes: res, bytes: total, sync: await lerJSON(env, "sys/sync.json"), limpeza: await lerJSON(env, "sys/limpeza.json"), validadeDias: VALIDADE_DIAS });
   }
   if (p === "/api/admin/sincronizar" && m === "POST") return json(await sincronizar(env, true));
@@ -441,8 +484,10 @@ async function api(req, env, url, ctx) {
       if (b.nome && !c.demId) c.nome = texto(b.nome, 80);
       if (b.logoAjuste && c.logo) c.logo.ajuste = { x: +b.logoAjuste.x || 0, y: +b.logoAjuste.y || 0, zoom: Math.min(4, Math.max(.3, +b.logoAjuste.zoom || 1)) };
       if ("logoFundo" in b && c.logo) c.logo.fundo = hexOk(b.logoFundo);
+      if ("estilo" in b) c.estilo = b.estilo === "apple" ? "apple" : "";
+      if ("marca" in b) c.marca = { ativo: !!b.marca };
       await salvarCliente(env, c);
-      return json(resumoAdmin(c, await arquivosDe(env, c, false)));
+      return json(resumoAdmin(c, await arquivosDe(env, c, false, true)));
     }
     if (sub === "/codigo" && m === "POST") { c.codigo = codigoNovo(); await salvarCliente(env, c); return json({ codigo: c.codigo }); }
     if (sub === "/logo" && m === "PUT") {
@@ -457,7 +502,7 @@ async function api(req, env, url, ctx) {
     if (sub === "/logo" && m === "DELETE") { await env.ARQ.delete("logo/" + c.id); delete c.logo; await salvarCliente(env, c); return json({ ok: true }); }
     if (!sub && m === "DELETE") {
       if (c.demId && !c.foraDemandas) return erro("Esta pasta vem do Demandas. Para tirar do painel, use Esconder.");
-      const objs = await listarTudo(env, "arq/" + c.id + "/");
+      const objs = [...await listarTudo(env, "arq/" + c.id + "/"), ...await listarTudo(env, "wm/" + c.id + "/")];
       for (let i = 0; i < objs.length; i += 1000) await env.ARQ.delete(objs.slice(i, i + 1000).map(o => o.key));
       await env.ARQ.delete(["logo/" + c.id, "cli/" + c.id + ".json", "log/" + c.id + ".json"]);
       return json({ ok: true });
@@ -467,7 +512,7 @@ async function api(req, env, url, ctx) {
   if ((r = p.match(/^\/api\/admin\/arquivos\/([a-z0-9]+)\/([a-z0-9]+)$/))) {
     const c = await cliente(env, r[1]); if (!c) return erro("Pasta não encontrada", 404);
     const chave = `arq/${c.id}/${r[2]}`;
-    if (m === "DELETE") { await env.ARQ.delete(chave); if (c.renovado) { delete c.renovado[r[2]]; await salvarCliente(env, c); } return json({ ok: true }); }
+    if (m === "DELETE") { await env.ARQ.delete([chave, `wm/${c.id}/${r[2]}`]); if (c.renovado) { delete c.renovado[r[2]]; await salvarCliente(env, c); } return json({ ok: true }); }
     if (m === "PATCH") {
       const o = await env.ARQ.head(chave); if (!o) return erro("Arquivo não encontrado", 404);
       c.renovado = c.renovado || {};
@@ -482,6 +527,15 @@ async function api(req, env, url, ctx) {
     const c = await cliente(env, b.cliente); if (!c) return erro("Pasta não encontrada", 404);
     const nome = nomeArquivoSeguro(b.nome);
     const mime = /^[\w.+-]+\/[\w.+-]+$/.test(b.tipo || "") ? b.tipo : "application/octet-stream";
+    if (b.marcaDe) { // cópia com marca d'água de um arquivo que já existe
+      if (!/^[a-z0-9]+$/.test(b.marcaDe)) return erro("Arquivo inválido");
+      const orig = await env.ARQ.head(`arq/${c.id}/${b.marcaDe}`); if (!orig) return erro("Arquivo não encontrado", 404);
+      const up = await env.ARQ.createMultipartUpload(`wm/${c.id}/${b.marcaDe}`, {
+        httpMetadata: { contentType: mime },
+        customMetadata: { nome, de: b.marcaDe, feita: new Date().toISOString() }
+      });
+      return json({ arquivo: b.marcaDe, envio: up.uploadId, marca: true });
+    }
     const arqId = idNovo(12);
     const up = await env.ARQ.createMultipartUpload(`arq/${c.id}/${arqId}`, {
       httpMetadata: { contentType: mime },
@@ -492,14 +546,14 @@ async function api(req, env, url, ctx) {
   if (p === "/api/admin/envio/parte" && m === "PUT") {
     const cli = url.searchParams.get("cliente"), arq = url.searchParams.get("arquivo"), envio = url.searchParams.get("envio"), n = +url.searchParams.get("n");
     if (!/^[a-z0-9]+$/.test(cli || "") || !/^[a-z0-9]+$/.test(arq || "") || !envio || !(n >= 1 && n <= 10000)) return erro("Parte inválida");
-    const up = env.ARQ.resumeMultipartUpload(`arq/${cli}/${arq}`, envio);
+    const up = env.ARQ.resumeMultipartUpload(`${url.searchParams.get("marca") ? "wm" : "arq"}/${cli}/${arq}`, envio);
     const parte = await up.uploadPart(n, req.body);
     return json({ n: parte.partNumber, etag: parte.etag });
   }
   if (p === "/api/admin/envio/fim" && m === "POST") {
     const b = await req.json().catch(() => ({}));
     if (!/^[a-z0-9]+$/.test(b.cliente || "") || !/^[a-z0-9]+$/.test(b.arquivo || "")) return erro("Envio inválido");
-    const up = env.ARQ.resumeMultipartUpload(`arq/${b.cliente}/${b.arquivo}`, b.envio);
+    const up = env.ARQ.resumeMultipartUpload(`${b.marca ? "wm" : "arq"}/${b.cliente}/${b.arquivo}`, b.envio);
     if (b.cancelar) { await up.abort(); return json({ ok: true }); }
     const partes = (b.partes || []).map(x => ({ partNumber: +x.n, etag: String(x.etag) })).sort((a, z) => a.partNumber - z.partNumber);
     const o = await up.complete(partes);

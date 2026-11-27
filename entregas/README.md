@@ -4,6 +4,9 @@ Portal de arquivos para os clientes da @isadsign.co, no estilo Google Drive:
 
 - **Painel da Isa** (`/painel`, visual do Demandas): uma pasta por cliente, envio de reels, posts e PDFs de qualquer tamanho, subpastas (ex.: "Novembro"), link e código de cada cliente, mensagem pronta para mandar.
 - **Pasta do cliente** (`/p/<nome-do-cliente>`): abre com o código, na identidade visual do cliente (cores, fontes e logo do Demandas). Vê, filtra (Reels, Posts, PDFs) e baixa um por um ou tudo em .zip.
+- **Escolher a pasta do envio**: no perfil do cliente, as pastas que já existem viram botões. O painel lembra a última usada em cada cliente; "+ Nova pasta" só quando precisar.
+- **Estética Apple Style** (interruptor por cliente, em "Página do cliente"): fundo claro, letras do sistema da Apple, cartões grandes. Mantém a logo e a cor principal do cliente.
+- **Marca d'água** (interruptor por cliente): o cliente vê e baixa fotos, vídeos e PDFs com "@isadsign.co" por cima. A cópia com marca é feita no navegador da Isa (vídeo usa o ffmpeg.wasm, baixado uma vez do jsDelivr) e fica em `wm/` no R2. O original continua guardado: desligou, o cliente volta a baixar o original na hora. Enquanto a cópia não fica pronta, o cliente vê "preparando" e nenhum link do original é entregue. Pacotes .zip não recebem marca.
 - **Limpeza**: cada arquivo some 30 dias depois de enviado. No painel dá para dar "mais 30 dias" a um arquivo.
 - **Clientes do Demandas**: todo dia o Claude lê os clientes do painel Demandas (nome, status, paleta, fontes, logo, submarcas) e o portal cria ou atualiza as pastas. O botão **Demandas** no painel puxa na hora.
 
@@ -43,7 +46,9 @@ Se você ajustar a identidade de uma pasta no painel, o ajuste fica valendo e o 
 - `public/pasta.html`: página do cliente
 - `public/tema.js`: monta as cores e fontes de cada pasta a partir da identidade do cliente
 - `sync/cifrar.py`: prepara e cifra os clientes do Demandas
-- `teste/`: simulador do R2 e testes (`node teste/testar.mjs <pasta com os clientes do Demandas>`)
+- `public/marca.js`: gera as cópias com marca d'água (fotos, PDFs e vídeos) no navegador
+- `public/vendor/`: ffmpeg.wasm (só o carregador; o núcleo vem do jsDelivr) e pdf-lib
+- `teste/`: simulador do R2 e testes (`node teste/testar.mjs <pasta com os clientes do Demandas>`, `node teste/testar-marca.mjs`, e `node teste/servidor-simples.mjs` para abrir o painel local com a senha `teste`)
 
 ## Segurança
 

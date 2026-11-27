@@ -1,0 +1,3 @@
+Bibliotecas de terceiros usadas pelo painel (licença MIT):
+- ffmpeg/: @ffmpeg/ffmpeg 0.12.15 (carregador do ffmpeg.wasm). O núcleo @ffmpeg/core 0.12.10 (GPL) é baixado do jsDelivr na hora.
+- pdf-lib.esm.min.js: pdf-lib 1.17.1

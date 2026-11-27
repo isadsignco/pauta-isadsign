@@ -103,7 +103,50 @@ main.wrap{padding-top:clamp(24px,3vw,44px);padding-bottom:4rem}
 .progresso{height:4px;border-radius:2px;background:var(--superficie-2);overflow:hidden;margin-top:.4rem}
 .progresso i{display:block;height:100%;background:var(--destaque);width:0;transition:width .2s}
 @media (max-width:560px){.grade{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.info{padding:.7rem .75rem .8rem}.info b{font-size:.9rem}.prev .tag{display:none}.topo .acoes{width:100%}.topo .acoes .btn{flex:1}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* preparando (marca d'água sendo aplicada) */
+.prev .prep{position:absolute;inset:auto .7rem .7rem .7rem;background:rgba(0,0,0,.6);color:#fff;font-size:.78rem;font-weight:600;border-radius:12px;padding:.45rem .6rem;text-align:center;backdrop-filter:blur(8px)}
+.arq.prep .prev{cursor:default}
+.arq.prep .btn.prim{background:var(--superficie-2);color:var(--suave);pointer-events:none}
+
+/* ---------- Estética Apple Style (ligada pela Isa no painel, por cliente) ---------- */
+html.apple{--r:28px}
+html.apple body{letter-spacing:-.01em}
+html.apple .entrada{background:var(--fundo)}
+html.apple .cartao-entrada{border-radius:32px;padding:3rem 2rem 2.4rem;box-shadow:0 2px 6px rgba(0,0,0,.04),0 24px 60px rgba(0,0,0,.08)}
+html.apple .cartao-entrada .eyebrow,html.apple .topo .eyebrow{text-transform:none;letter-spacing:0;font-size:1rem;font-weight:600}
+html.apple .cartao-entrada h1{font-weight:600;letter-spacing:-.03em}
+html.apple .codigo{border-radius:14px;background:var(--fundo);font-size:1.5rem}
+html.apple .btn{border-radius:980px;font-weight:500;font-size:1.0625rem;padding:.75rem 1.4rem}
+html.apple .topo{padding:calc(env(safe-area-inset-top,0px) + clamp(48px,8vw,120px)) 0 clamp(32px,5vw,64px);text-align:center}
+html.apple .topo .wrap{flex-direction:column;justify-content:center}
+html.apple .topo .disco{width:clamp(4rem,7vw,5.5rem);height:clamp(4rem,7vw,5.5rem);box-shadow:0 6px 24px rgba(0,0,0,.1)}
+html.apple .topo .t{flex:none;max-width:52rem}
+html.apple .topo h1{font-weight:600;font-size:clamp(2.6rem,7.5vw,5.75rem);line-height:1.04;letter-spacing:-.035em}
+html.apple .topo .sub{font-size:clamp(1.1rem,1.6vw,1.45rem);line-height:1.4;margin:1rem auto 0;max-width:38rem}
+html.apple .topo .acoes{justify-content:center;margin-top:.5rem}
+html.apple .barra-ferr{background:rgba(255,255,255,.72);border-bottom-color:rgba(0,0,0,.06)}
+html.apple .barra-ferr .wrap{justify-content:center;gap:1.25rem}
+html.apple .filtros{background:rgba(0,0,0,.05);border-radius:980px;padding:3px;gap:2px}
+html.apple .filtros button{border:0;border-radius:980px;padding:.42rem 1rem;color:var(--suave);font-weight:500}
+html.apple .filtros button[aria-pressed="true"]{background:#fff;color:#1D1D1F;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+html.apple .filtros button[aria-pressed="true"] small{color:var(--suave)}
+html.apple main.wrap{padding-top:clamp(32px,5vw,72px)}
+html.apple .grupo{margin-bottom:clamp(44px,6vw,88px)}
+html.apple .grupo h2{font-weight:600;font-size:clamp(1.6rem,3vw,2.5rem);letter-spacing:-.03em;justify-content:center;text-align:center;margin-bottom:1.5rem}
+html.apple .grade{gap:clamp(14px,1.8vw,28px)}
+html.apple .arq{box-shadow:none;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+html.apple .arq:hover{transform:translateY(-3px) scale(1.01);box-shadow:0 18px 44px rgba(0,0,0,.1)}
+html.apple .prev{background:#E8E8ED}
+html.apple .prev .tag{background:rgba(255,255,255,.8);color:#1D1D1F}
+html.apple .prev .play{background:rgba(255,255,255,.78)}
+html.apple .prev .play svg{fill:#1D1D1F}
+html.apple .info{padding:1.1rem 1.2rem 1.25rem;gap:.4rem}
+html.apple .info b{font-weight:600;font-size:1.02rem}
+html.apple .info .btn{font-size:.95rem;padding:.55rem 1rem}
+html.apple .rodape{text-align:center;border-top-color:rgba(0,0,0,.08);font-size:.8rem}
+html.apple .rodape .wrap{justify-content:center;flex-direction:column;align-items:center;gap:.4rem}
+@media (max-width:560px){html.apple .topo .acoes{width:100%}html.apple .grade{gap:12px}html.apple .info{padding:.8rem .85rem .9rem}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}html.apple .arq:hover{transform:none}}
 </style>
 </head>
 <body>
@@ -175,7 +218,17 @@ main.wrap{padding-top:clamp(24px,3vw,44px);padding-bottom:4rem}
   function diasAte(iso){return Math.ceil((new Date(iso)-Date.now())/864e5)}
 
   function vestir(id){
-    var t=T.tema(id);T.aplicar(document.documentElement,t);T.fontes(document.documentElement,id);
+    var t=T.tema(id),apple=id.estilo==="apple",raiz=document.documentElement;
+    raiz.classList.toggle("apple",apple);
+    if(apple){ // Apple Style: neutros e letras do sistema da Apple; a cor principal do cliente fica nos botões
+      var dest=T.contraste(t.destaque,"#FFFFFF")>=2.2?t.destaque:"#0071E3";
+      t={fundo:"#F5F5F7",texto:"#1D1D1F",destaque:dest,sobreDestaque:T.contraste("#FFFFFF",dest)>=T.contraste("#1D1D1F",dest)?"#FFFFFF":"#1D1D1F",
+        destaqueTexto:T.contraste(dest,"#FFFFFF")>=3?dest:"#1D1D1F",superficie:"#FFFFFF",superficie2:"#F5F5F7",suave:"#6E6E73",linha:"rgba(0,0,0,.08)"};
+      T.aplicar(raiz,t);
+      raiz.style.setProperty("--f-titulo",'-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Helvetica,Arial,sans-serif');
+      raiz.style.setProperty("--f-texto",'-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif');
+      raiz.style.setProperty("--peso-titulo","600");
+    }else{T.aplicar(raiz,t);T.fontes(raiz,id)}
     document.documentElement.style.setProperty("--logo-fundo",id.logoFundo||"#FFFFFF");
     var m=document.querySelector('meta[name="theme-color"]')||document.head.appendChild(Object.assign(document.createElement("meta"),{name:"theme-color"}));m.content=t.fundo;
     ["eDisco","pDisco"].forEach(function(k){var d=$(k);d.innerHTML=T.logoHTML(id,"Logo de "+id.nome);d.classList.toggle("sem-logo",!id.logo)});
@@ -213,6 +266,8 @@ main.wrap{padding-top:clamp(24px,3vw,44px);padding-bottom:4rem}
   }
   function cartao(a){
     var d=diasAte(a.expira);
+    if(a.preparando)return '<article class="arq prep"><div class="prev"><span class="icone">'+(ICO[a.tipo]||ICO.outro)+'</span><span class="prep">Preparando… volte em alguns minutos</span></div>'+
+      '<div class="info"><b title="'+esc(a.nome)+'">'+esc(a.nome)+'</b><div class="meta"><span>Quase pronto</span></div><span class="btn prim" aria-disabled="true">Preparando…</span></div></article>';
     return '<article class="arq"><button class="prev" data-ver="'+esc(a.id)+'" aria-label="Ver '+esc(a.nome)+'">'+prev(a)+'</button>'+
       '<div class="info"><b title="'+esc(a.nome)+'">'+esc(a.nome)+'</b><div class="meta"><span>'+T.bytes(a.tamanho)+'</span><span class="'+(d<=5?"fim":"")+'">'+(d<=1?"Último dia":d<=5?"Some em "+d+" dias":"Até "+dataBR(a.expira))+'</span></div>'+
       '<a class="btn prim" href="'+esc(a.baixar)+'" download><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>Baixar</a></div></article>';
@@ -222,7 +277,7 @@ main.wrap{padding-top:clamp(24px,3vw,44px);padding-bottom:4rem}
     $("pNome").textContent=dados.nome;
     var total=arqs.reduce(function(s,a){return s+a.tamanho},0);
     $("pSub").textContent=arqs.length?("Tem "+arqs.length+(arqs.length===1?" arquivo":" arquivos")+" esperando por você. Cada um fica aqui por "+(dados.validadeDias||30)+" dias, então baixe e guarde."):"Assim que a Isa enviar algo, aparece aqui.";
-    $("btTudo").hidden=arqs.length<2;
+    $("btTudo").hidden=arqs.filter(function(a){return !a.preparando}).length<2;
     var cont={};arqs.forEach(function(a){cont[a.tipo]=(cont[a.tipo]||0)+1});
     var tipos=["video","imagem","pdf","zip","outro"].filter(function(t){return cont[t]});
     if(filtro!=="tudo"&&!cont[filtro])filtro="tudo";
@@ -239,7 +294,7 @@ main.wrap{padding-top:clamp(24px,3vw,44px);padding-bottom:4rem}
 
   // visualizador
   function ver(id){
-    var a=(dados.arquivos||[]).find(function(x){return x.id===id});if(!a)return;
+    var a=(dados.arquivos||[]).find(function(x){return x.id===id});if(!a||a.preparando)return;
     $("lbNome").textContent=a.nome;$("lbBaixar").href=a.baixar;$("lbBaixar").setAttribute("download","");
     var c=$("lbCorpo");
     if(a.tipo==="imagem")c.innerHTML='<img src="'+esc(a.ver)+'" alt="'+esc(a.nome)+'">';
@@ -252,7 +307,8 @@ main.wrap{padding-top:clamp(24px,3vw,44px);padding-bottom:4rem}
 
   // baixar tudo: um .zip quando cabe na memória; senão, um arquivo de cada vez
   function baixarTudo(){
-    var arqs=(dados.arquivos||[]).filter(function(a){return filtro==="tudo"||a.tipo===filtro});
+    var arqs=(dados.arquivos||[]).filter(function(a){return (filtro==="tudo"||a.tipo===filtro)&&!a.preparando});
+    if(!arqs.length){aviso("Os arquivos ainda estão sendo preparados. Volte em alguns minutos.",4000);return}
     var total=arqs.reduce(function(s,a){return s+a.tamanho},0);
     var bt=$("btTudo"),txt=bt.querySelector("span");
     if(total>700*1048576||!window.ReadableStream){
@@ -281,6 +337,8 @@ main.wrap{padding-top:clamp(24px,3vw,44px);padding-bottom:4rem}
   $("btSair").onclick=function(){ls(CHAVE,null);dados=null;$("cod").value="";mostra("entrada")};
   $("fEntrar").onsubmit=function(e){e.preventDefault();entrar($("cod").value)};
   $("cod").addEventListener("input",function(){var v=this.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);this.value=v.length>4?v.slice(0,4)+"-"+v.slice(4):v});
+  // arquivo "preparando": confere de novo a cada 30 s, até ficar pronto
+  setInterval(function(){if(dados&&!document.hidden&&(dados.arquivos||[]).some(function(a){return a.preparando}))abrir()},30000);
   // links assinados valem 6 horas: renova quando a página volta a ficar visível
   document.addEventListener("visibilitychange",function(){if(!document.hidden&&dados&&Date.now()-(abrir.em||0)>3*3600e3){abrir.em=Date.now();abrir()}});
 
