@@ -78,6 +78,30 @@ assert.equal(await baixa.text(), "P1", "Beto (sem marca ligada) baixa o original
 assert.ok(!(await doCliente(ana)).some(a => a.id === a1), "Ana não vê mais o arquivo");
 passo("passar para outro cliente leva legenda, data, prazo e cópia com marca; o cliente antigo perde o acesso");
 
+// renomear: o nome novo aparece no painel, para o cliente e no download; a extensão é sempre a do arquivo
+await j("PATCH", "/api/admin/clientes/" + ana.id, { token: adm, corpo: { marca: false } });
+r = await j("PUT", `/api/admin/arquivos/${ana.id}/${a3}`, { token: adm, corpo: { nome: "Reels Natal 2.0 - final.mp4" } });
+assert.equal(r.s, 200);
+assert.equal((await lista(ana.id)).find(a => a.id === a3).nome, "Reels Natal 2.0 - final.mp4");
+await j("PUT", `/api/admin/arquivos/${ana.id}/${a2}`, { token: adm, corpo: { nome: "Carrossel/capa: dezembro.jpg" } });
+assert.equal((await lista(ana.id)).find(a => a.id === a2).nome, "Carrossel_capa_ dezembro.png", "barra e dois-pontos viram _ e a extensão volta a ser .png");
+const vistoAna = (await doCliente(ana)).find(a => a.id === a2);
+assert.equal(vistoAna.nome, "Carrossel_capa_ dezembro.png");
+const cd = (await chamar("GET", vistoAna.baixar)).headers.get("content-disposition");
+assert.match(cd, /Carrossel_capa_%20dezembro\.png/);
+assert.equal((await j("PUT", `/api/admin/arquivos/${ana.id}/${a2}`, { token: adm, corpo: { nome: "   .png" } })).s, 400, "nome vazio não pode");
+// com marca d'água ligada, o vídeo convertido para .mp4 sai com o nome novo
+await j("PATCH", "/api/admin/clientes/" + ana.id, { token: adm, corpo: { marca: true } });
+await enviar(adm, ana.id, "reels.mp4", "video/mp4", "R1-MARCA", { marcaDe: a3 });
+const vm = (await doCliente(ana)).find(a => a.id === a3);
+assert.equal(vm.nome, "Reels Natal 2.0 - final.mp4");
+assert.match((await chamar("GET", vm.baixar)).headers.get("content-disposition"), /Reels%20Natal%202\.0%20-%20final\.mp4/);
+// voltar ao nome original limpa o apelido
+await j("PUT", `/api/admin/arquivos/${ana.id}/${a2}`, { token: adm, corpo: { nome: "post2.png" } });
+const cliAna0 = JSON.parse(await (await env.ARQ.get(`cli/${ana.id}.json`)).text());
+assert.ok(!cliAna0.info[a2] || !cliAna0.info[a2].nome);
+passo("renomear muda o nome no painel, na página do cliente e no arquivo baixado (inclusive a versão com marca)");
+
 // erros e segurança
 assert.equal((await j("PUT", `/api/admin/arquivos/${ana.id}/${a2}`, { token: adm, corpo: { cliente: "naoexiste12" } })).s, 404);
 assert.ok((await lista(ana.id)).some(a => a.id === a2), "cliente inexistente não move nada");

@@ -147,12 +147,12 @@ async function arquivosDe(env, cli, comLinks, adm, comMarca = false) {
     if (+new Date(expira) <= agora) continue;
     const id = o.key.split("/")[2];
     const inf = (cli.info && cli.info[id]) || {};
-    const item = { id, nome: md.nome || id, pasta: ("pasta" in inf ? inf.pasta : md.pasta) || "", legenda: inf.legenda || "", publicar: inf.publicar || "", tipo: md.tipo || tipoDe(md.nome || "", o.httpMetadata && o.httpMetadata.contentType), mime: (o.httpMetadata && o.httpMetadata.contentType) || "", tamanho: o.size, enviado: md.enviado || new Date(o.uploaded).toISOString(), expira };
+    const item = { id, nome: inf.nome || md.nome || id, pasta: ("pasta" in inf ? inf.pasta : md.pasta) || "", legenda: inf.legenda || "", publicar: inf.publicar || "", tipo: md.tipo || tipoDe(md.nome || "", o.httpMetadata && o.httpMetadata.contentType), mime: (o.httpMetadata && o.httpMetadata.contentType) || "", tamanho: o.size, enviado: md.enviado || new Date(o.uploaded).toISOString(), expira };
     const copia = wm.get(id), podeMarcar = marcavel(item.tipo, item.nome);
     if (adm && !comMarca) { item.marcavel = podeMarcar; item.marcada = !!copia; item.tamanhoMarca = copia ? copia.tamanho : 0; }
     if (aplicar && podeMarcar) {
       if (!copia) { item.preparando = true; lista.push(item); continue; } // sem link até a cópia com marca existir
-      item.comMarca = true; item.tamanho = copia.tamanho; if (copia.nome) item.nome = copia.nome; if (copia.mime) item.mime = copia.mime;
+      item.comMarca = true; item.tamanho = copia.tamanho; if (copia.nome) item.nome = inf.nome ? comExt(inf.nome, extDe(copia.nome)) : copia.nome; if (copia.mime) item.mime = copia.mime;
     }
     if (comLinks) { item.ver = await linkArquivo(env, cli.id, id, false, adm, 6, comMarca); item.baixar = await linkArquivo(env, cli.id, id, true, adm, 6, comMarca); }
     lista.push(item);
@@ -160,6 +160,9 @@ async function arquivosDe(env, cli, comLinks, adm, comMarca = false) {
   lista.sort((a, b) => (b.enviado > a.enviado ? 1 : -1));
   return lista;
 }
+// nome escolhido pela Isa depois do envio (fica em cli.info); a extensão é sempre a do arquivo entregue
+function extDe(n) { const m = /\.([a-z0-9]{1,5})$/i.exec(String(n || "")); return m ? m[1] : ""; }
+function comExt(nome, ext) { return ext ? String(nome).replace(/\.[a-z0-9]{1,5}$/i, "") + "." + ext : String(nome); }
 function nomeArquivoSeguro(n) { return texto(n, 180).replace(/[\\/:*?"<>|]/g, "_") || "arquivo"; }
 
 async function servirArquivo(env, req, cliId, arqId, url, ctx) {
@@ -184,7 +187,8 @@ async function servirArquivo(env, req, cliId, arqId, url, ctx) {
   if (!obj) return new Response("Este arquivo não está mais disponível.", { status: 404 });
   if (chave.startsWith("arq/") && +new Date(expiraDe(cli, obj)) <= Date.now()) return new Response("Este arquivo expirou.", { status: 410 });
   const md = obj.customMetadata || {};
-  const nome = nomeArquivoSeguro(md.nome || arqId);
+  const novoNome = cli.info && cli.info[arqId] && cli.info[arqId].nome;
+  const nome = nomeArquivoSeguro(novoNome ? comExt(novoNome, extDe(md.nome)) : (md.nome || arqId));
   const h = new Headers();
   obj.writeHttpMetadata(h);
   h.set("etag", obj.httpEtag);
@@ -524,6 +528,14 @@ async function api(req, env, url, ctx) {
       const b = await req.json().catch(() => ({}));
       const o = await env.ARQ.head(chave); if (!o) return erro("Arquivo não encontrado", 404);
       const id = r[2], inf = { ...((c.info && c.info[id]) || {}) };
+      if ("nome" in b) {
+        const original = (o.customMetadata && o.customMetadata.nome) || id;
+        const bruto = texto(b.nome, 170);
+        if (!bruto.replace(/\.[a-z0-9]{1,5}$/i, "").replace(/^[.\s]+/, "").trim()) return erro("Dê um nome para o arquivo");
+        const limpo = bruto.replace(/[\\/:*?"<>|]/g, "_").replace(/^[.\s]+/, "");
+        const novo = comExt(limpo, extDe(original));
+        if (novo === original) delete inf.nome; else inf.nome = novo;
+      }
       if ("legenda" in b) inf.legenda = String(b.legenda == null ? "" : b.legenda).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim().slice(0, 2200);
       if ("publicar" in b) inf.publicar = /^\d{4}-\d{2}-\d{2}$/.test(String(b.publicar || "")) ? b.publicar : "";
       if ("pasta" in b) inf.pasta = texto(b.pasta, 60);
