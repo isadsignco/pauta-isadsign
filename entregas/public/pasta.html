@@ -92,11 +92,13 @@ main.wrap{padding-top:clamp(24px,3vw,44px);padding-bottom:4rem}
 .rodape a{color:inherit;font-weight:600}
 
 /* visualizador */
-.lb{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.88);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px)}
+.lb{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.94);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px)}
 .lb .lb-topo{display:flex;align-items:center;gap:.75rem;color:#fff;padding:.25rem .25rem .75rem}
 .lb .lb-topo b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
-.lb .lb-corpo{flex:1;min-height:0;display:grid;place-items:center}
+/* a área do meio tem altura definida (minmax(0,1fr)), então foto e vídeo cabem inteiros na tela, em pé ou deitados */
+.lb .lb-corpo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center}
 .lb img,.lb video,.lb iframe{max-width:100%;max-height:100%;border-radius:14px;background:#000}
+.lb img,.lb video{width:auto;height:auto;object-fit:contain;min-width:0;min-height:0}
 .lb iframe{width:min(100%,60rem);height:100%;background:#fff;border:0}
 .lb .btn.fechar{background:rgba(255,255,255,.14);color:#fff}
 .aviso{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);z-index:60;background:var(--texto);color:var(--fundo);border-radius:999px;padding:.7rem 1.2rem;font-size:.92rem;font-weight:500;max-width:calc(100% - 32px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25)}
